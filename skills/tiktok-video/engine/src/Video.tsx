@@ -23,13 +23,21 @@ const TAIL = 2.0; // the last scene stays on screen a bit longer
 
 export type Word = {text: string; start: number; end: number; pause?: boolean};
 export type Item = {type: string; at?: string | number; [key: string]: any};
-export type Scene = {say: string; items?: Item[]; palette?: string[]; duration?: number; words?: Word[]};
+export type Scene = {
+	say: string;
+	items?: Item[];
+	palette?: string[];
+	transition?: 'whip' | 'none';
+	duration?: number;
+	words?: Word[];
+};
 export type VideoProps = {
 	brand?: string;
 	brandFlag?: Flag;
 	display?: Record<string, string>;
 	palettes?: string[][];
 	captions?: boolean;
+	motion?: boolean;
 	scenes: Scene[];
 };
 type Flag = {stripes: string[]; weights?: number[]; vertical?: boolean; size?: number};
@@ -43,7 +51,7 @@ export const norm = (s: string) =>
 	s
 		.toLowerCase()
 		.normalize('NFD')
-		.replace(/[̀-ͯ]/g, '')
+		.replace(/[\u0300-\u036f]/g, '')
 		.replace(/[^a-z0-9]/g, '');
 
 // `at`: number = seconds; "word" = when the voice says it; "word#2" = the second time.
@@ -290,14 +298,20 @@ const Element: React.FC<{item: Item; at: number; last: boolean; inRow?: boolean}
 // ---------------------------------------------------------------------------
 // Background, header, progress bar and captions
 // ---------------------------------------------------------------------------
-const Background: React.FC<{colors: string[]}> = ({colors}) => {
+// `from` = the previous scene's colors: the new background fades in over them during the transition.
+const Background: React.FC<{colors: string[]; from?: string[]; frames: number}> = ({colors, from, frames}) => {
 	const frame = useCurrentFrame();
 	const x = Math.sin(frame / 50) * 120;
 	const y = Math.cos(frame / 65) * 160;
+	const zoom = frames > 0 ? interpolate(frame, [0, frames], [1, 1.06], {extrapolateRight: 'clamp'}) : 1;
+	const fade = from ? interpolate(frame, [0, 8], [0, 1], {extrapolateRight: 'clamp'}) : 1;
 	return (
-		<AbsoluteFill style={{background: `linear-gradient(160deg, ${colors[0]}, ${colors[1]})`}}>
+		<AbsoluteFill>
+			{from && fade < 1 ? <AbsoluteFill style={{background: `linear-gradient(160deg, ${from[0]}, ${from[1]})`}} /> : null}
+			<AbsoluteFill style={{opacity: fade, transform: `scale(${zoom})`, background: `linear-gradient(160deg, ${colors[0]}, ${colors[1]})`}}>
 			<div style={{position: 'absolute', left: 620 + x, top: 260 + y, width: 520, height: 520, borderRadius: '50%', background: PINK, opacity: 0.22, filter: 'blur(90px)'}} />
 			<div style={{position: 'absolute', left: 60 - x, top: 1150 - y, width: 600, height: 600, borderRadius: '50%', background: '#4dd2ff', opacity: 0.18, filter: 'blur(100px)'}} />
+			</AbsoluteFill>
 		</AbsoluteFill>
 	);
 };
@@ -373,6 +387,62 @@ const Captions: React.FC<{words: Word[]; display: Record<string, string>}> = ({w
 };
 
 // ---------------------------------------------------------------------------
+// Motion: whip transition between scenes, slow push-in, punch on impact elements
+// ---------------------------------------------------------------------------
+// The whip happens inside each scene's own frames (the last EXIT frames of one scene and the first
+// ENTER frames of the next), so scene lengths and cue timing are the same with or without motion.
+const ENTER = 7;
+const EXIT = 6;
+const WHIP_PX = 170;
+const WHIP_BLUR = 18;
+type Impact = {frame: number; shake: boolean};
+
+const impacts = (scene: Scene): Impact[] =>
+	(scene.items ?? [])
+		.filter((it) => it.type === 'big' || it.type === 'stamp')
+		.map((it) => ({frame: resolveAt(it.at, scene.words ?? []), shake: it.type === 'stamp'}));
+
+const SceneMotion: React.FC<{
+	frames: number;
+	enter: boolean;
+	exit: boolean;
+	hits: Impact[];
+	on: boolean;
+	children: React.ReactNode;
+}> = ({frames, enter, exit, hits, on, children}) => {
+	const frame = useCurrentFrame();
+	if (!on) return <AbsoluteFill>{children}</AbsoluteFill>;
+	let x = 0;
+	let y = 0;
+	let blur = 0;
+	if (enter && frame < ENTER) {
+		const e = 1 - Math.pow(1 - frame / ENTER, 3); // ease-out
+		x = (1 - e) * WHIP_PX;
+		blur = (1 - e) * WHIP_BLUR;
+	}
+	if (exit && frame >= frames - EXIT) {
+		const e = Math.pow((frame - (frames - EXIT) + 1) / EXIT, 3); // ease-in
+		x = -e * WHIP_PX;
+		blur = e * WHIP_BLUR;
+	}
+	// Slow push-in over the whole scene, plus a short punch when a big number or a stamp lands.
+	let scale = interpolate(frame, [0, frames], [1, 1.025], {extrapolateRight: 'clamp'});
+	for (const h of hits) {
+		const d = frame - h.frame;
+		if (d >= 0 && d < 10) scale += 0.03 * (1 - d / 10);
+		if (h.shake && d >= 0 && d < 7) {
+			x += Math.sin(d * 2.6) * 7 * (1 - d / 7);
+			y += Math.cos(d * 3.3) * 5 * (1 - d / 7);
+		}
+	}
+	return (
+		<AbsoluteFill style={{transform: `translate(${x}px, ${y}px) scale(${scale})`, filter: blur > 0.2 ? `blur(${blur}px)` : undefined}}>
+			{children}
+		</AbsoluteFill>
+	);
+};
+
+// ---------------------------------------------------------------------------
 // Scene and video
 // ---------------------------------------------------------------------------
 const SceneBody: React.FC<{scene: Scene}> = ({scene}) => {
@@ -404,15 +474,23 @@ export const Video: React.FC<VideoProps> = (props) => {
 	return (
 		<AbsoluteFill style={{fontFamily: FONT, background: '#000'}}>
 			<Series>
-				{scenes.map((s, i) => (
-					<Series.Sequence key={i} durationInFrames={sceneFrames(s.duration ?? 3, i === scenes.length - 1)}>
-						<Background colors={s.palette ?? palettes[i % palettes.length]} />
-						<Header brand={props.brand} flag={props.brandFlag} index={i} total={scenes.length} />
-						<SceneBody scene={s} />
-						{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
-						{s.duration ? <Audio src={staticFile(`audio/s${i + 1}.mp3`)} /> : null}
-					</Series.Sequence>
-				))}
+				{scenes.map((s, i) => {
+					const frames = sceneFrames(s.duration ?? 3, i === scenes.length - 1);
+					const motion = props.motion !== false;
+					const whip = (k: number) => motion && k > 0 && k < scenes.length && scenes[k].transition !== 'none';
+					const colors = (k: number) => scenes[k].palette ?? palettes[k % palettes.length];
+					return (
+						<Series.Sequence key={i} durationInFrames={frames}>
+							<Background colors={colors(i)} from={whip(i) ? colors(i - 1) : undefined} frames={motion ? frames : 0} />
+							<Header brand={props.brand} flag={props.brandFlag} index={i} total={scenes.length} />
+							<SceneMotion frames={frames} enter={whip(i)} exit={whip(i + 1)} hits={impacts(s)} on={motion}>
+								<SceneBody scene={s} />
+								{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
+							</SceneMotion>
+							{s.duration ? <Audio src={staticFile(`audio/s${i + 1}.mp3`)} /> : null}
+						</Series.Sequence>
+					);
+				})}
 			</Series>
 			<ProgressBar total={total} />
 		</AbsoluteFill>
