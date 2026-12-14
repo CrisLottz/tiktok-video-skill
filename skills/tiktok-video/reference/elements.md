@@ -14,6 +14,7 @@ One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/v
 | `palettes` | no | List of `[top, bottom]` gradient colors, cycled per scene. Default: 9 dark purple/blue/teal/red palettes. |
 | `captions` | no | `false` hides the word-by-word captions. |
 | `motion` | no | `false` turns off all motion: transitions, slow push-in and the punch on `big`/`stamp`. On by default. |
+| `sfx` | no | `false` turns off the sound effects. On by default. |
 | `scenes` | yes | List of scenes, in order. |
 
 ## Scene
@@ -36,6 +37,14 @@ One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/v
 - Use words the voice really says, as it says them: numbers come back as written in `say` (`"2027"`, `"800"`), while words like `ochocientos` stay words. `make.py` stops with the scene's word list if an `at` isn't spoken.
 
 ## Elements
+
+**Sound effects (on by default):** each element that appears gets a soft sound, synthesized by `scripts/sfx.py` (no samples, no licenses) and mixed far below the voice:
+- a pop (three variants that alternate) for cards, chips, steps, bars, flags, emojis, booklets and images;
+- a glassy tick for `big`;
+- a low thud for `stamp`;
+- a whoosh on every whip transition.
+
+Headings, titles and notes are silent. Two effects never sound closer than ~130 ms, and nothing sounds right around a scene change, so elements that appear together make one sound. Any element can override its sound with `"sfx": "pop" | "tick" | "thud" | "whoosh" | "none"`.
 
 Colors accept short names (`yellow`, `pink`, `red`, `green`, `blue`, `white`) or any CSS color. `size` overrides the font size in px wherever it appears.
 

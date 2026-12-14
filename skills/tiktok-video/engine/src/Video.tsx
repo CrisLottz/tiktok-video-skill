@@ -6,6 +6,7 @@ import {
 	AbsoluteFill,
 	Audio,
 	Img,
+	Sequence,
 	Series,
 	interpolate,
 	spring,
@@ -38,6 +39,7 @@ export type VideoProps = {
 	palettes?: string[][];
 	captions?: boolean;
 	motion?: boolean;
+	sfx?: boolean;
 	scenes: Scene[];
 };
 type Flag = {stripes: string[]; weights?: number[]; vertical?: boolean; size?: number};
@@ -443,6 +445,64 @@ const SceneMotion: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
+// Sound effects: synthesized by scripts/sfx.py, copied to <project>/public/sfx by make.py
+// ---------------------------------------------------------------------------
+// One soft sound per visual beat, mixed well below the voice. An item can override its sound with
+// "sfx": "pop" | "tick" | "thud" | "whoosh" | "none".
+const SFX_FOR: Record<string, string> = {
+	card: 'pop',
+	chip: 'pop',
+	step: 'pop',
+	bar: 'pop',
+	progress: 'pop',
+	flag: 'pop',
+	emoji: 'pop',
+	booklet: 'pop',
+	image: 'pop',
+	big: 'tick',
+	stamp: 'thud',
+};
+const SFX_GAIN: Record<string, number> = {pop: 0.2, tick: 0.16, thud: 0.3, whoosh: 0.2};
+const SFX_GAP = 4; // frames (~130 ms): never two effects closer than this
+const WHOOSH_GAP = 10; // nothing else right around a scene change
+type Sfx = {frame: number; name: string};
+
+const sfxEvents = (scenes: Scene[], motion: boolean): Sfx[] => {
+	const events: Sfx[] = [];
+	let start = 0;
+	scenes.forEach((s, i) => {
+		if (motion && i > 0 && s.transition !== 'none') events.push({frame: Math.max(0, start - EXIT - 2), name: 'whoosh'});
+		const items = (s.items ?? []).flatMap((it) => (it.type === 'row' ? it.items ?? [] : [it]));
+		for (const it of items) {
+			const name = it.sfx ?? SFX_FOR[it.type];
+			if (name && name !== 'none') events.push({frame: start + resolveAt(it.at, s.words ?? []), name});
+		}
+		start += sceneFrames(s.duration ?? 3, i === scenes.length - 1);
+	});
+	// Whooshes win, then earlier sounds; anything too close to a kept sound is dropped.
+	const kept: Sfx[] = [];
+	const rank = (e: Sfx) => (e.name === 'whoosh' ? 0 : 1);
+	for (const e of [...events].sort((a, b) => rank(a) - rank(b) || a.frame - b.frame)) {
+		const gap = (k: Sfx) => (k.name === 'whoosh' || e.name === 'whoosh' ? WHOOSH_GAP : SFX_GAP);
+		if (!kept.some((k) => Math.abs(k.frame - e.frame) < gap(k))) kept.push(e);
+	}
+	let pops = 0;
+	return kept
+		.sort((a, b) => a.frame - b.frame)
+		.map((e) => (e.name === 'pop' ? {...e, name: `pop${(pops++ % 3) + 1}`} : e)); // vary the pop
+};
+
+const SoundEffects: React.FC<{events: Sfx[]}> = ({events}) => (
+	<>
+		{events.map((e, k) => (
+			<Sequence key={k} from={e.frame} durationInFrames={20}>
+				<Audio src={staticFile(`sfx/${e.name}.wav`)} volume={SFX_GAIN[e.name.replace(/\d$/, '')] ?? 0.2} />
+			</Sequence>
+		))}
+	</>
+);
+
+// ---------------------------------------------------------------------------
 // Scene and video
 // ---------------------------------------------------------------------------
 const SceneBody: React.FC<{scene: Scene}> = ({scene}) => {
@@ -492,6 +552,7 @@ export const Video: React.FC<VideoProps> = (props) => {
 					);
 				})}
 			</Series>
+			{props.sfx === false ? null : <SoundEffects events={sfxEvents(scenes, props.motion !== false)} />}
 			<ProgressBar total={total} />
 		</AbsoluteFill>
 	);
