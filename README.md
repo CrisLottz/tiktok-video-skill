@@ -109,6 +109,14 @@ Preferences (`make.py config <key> <value>`):
   - It's not a platform or an upload: nothing leaves your machine except the narration text sent to the TTS service.
 - **`make.py draft my_topic`** renders a half-size video (540×960) in about a third of the time of a full render. Use it to check pacing and sound on the phone you'll watch it on.
 
+### Narrator avatar (optional)
+
+`"avatar": true` adds a small screen-faced robot under the captions.
+- Its mouth follows the narration: each scene's audio is analyzed per frame and calibrated to that scene's loudness, so it closes between syllables and in pauses.
+- It blinks and bobs, continuously across scene cuts.
+- It's off by default: most explainers read better without it.
+- On TikTok, the description text can cover the bottom of the screen where it sits.
+
 ### Thumbnail
 
 Every render also writes `out/<slug>_cover.jpg` (and `.png`): scene 1 fully built, centered, with no captions. Upload it as the cover where the platform lets you (Instagram Reels lets you add a cover from your gallery).
@@ -138,7 +146,7 @@ Check each track's license for how you'll use the video.
 - **Voices:** [edge-tts](https://github.com/rany2/edge-tts) uses Microsoft Edge's online read-aloud service. It's free and needs no key, but the narration text is sent to Microsoft, and it isn't an official API. For commercial work, consider a licensed TTS.
 - **Remotion license:** Remotion is free for individuals, non-profits and companies with up to 3 employees. Larger companies need a [Remotion company license](https://www.remotion.dev/license).
 - **Flag emojis** render as letters on Windows, so flags are drawn with CSS (`flag` element).
-- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: an optional narrator avatar.
+- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Next: narrating with your own recorded voice.
 
 ## En español
 

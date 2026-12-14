@@ -40,6 +40,7 @@ Set them with `make.py config <key> <value>` when the user states one.
   - Catalog: `reference/voices.md`.
   - If they want to hear them, write the script first, then run `make.py voices <project> v1,v2,v3`. It reads the first scene in each voice into `<project>/voices/`; give the user the paths.
 - **Speed:** `+18%` by default. Mention it only if the user asks for slower or faster.
+- **Avatar:** never add one on your own. Only when the user explicitly asks for a narrator character or avatar, set `"avatar": true` (see `reference/elements.md`). By default the video has no avatar.
 - **Music:** don't ask. It's on unless the user says no music (`"music": false`). Pick the mood that best fits the topic (see §3) and say which one in the script table.
 - **Audience, goal and length:** ask only what the request doesn't already make clear.
 
