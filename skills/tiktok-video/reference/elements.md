@@ -13,16 +13,18 @@ One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/v
 | `display` | no | How a spoken word is shown in the captions: `{"equisde": "XD"}`. Keys are matched without accents or case. |
 | `palettes` | no | List of `[top, bottom]` gradient colors, cycled per scene. Default: 9 dark purple/blue/teal/red palettes. |
 | `captions` | no | `false` hides the word-by-word captions. |
+| `motion` | no | `false` turns off all motion: transitions, slow push-in and the punch on `big`/`stamp`. On by default. |
 | `scenes` | yes | List of scenes, in order. |
 
 ## Scene
 
 ```json
-{"say": "Lo que dice la voz.", "items": [ ... ], "voice": "optional override", "rate": "optional", "palette": ["#111", "#333"]}
+{"say": "Lo que dice la voz.", "items": [ ... ], "voice": "optional override", "rate": "optional", "palette": ["#111", "#333"], "transition": "none"}
 ```
 
 - One audio file per scene, so a scene lasts exactly as long as its narration (+0.35 s; the last one +2 s).
 - `voice` per scene allows a dialogue between two voices.
+- **Motion (on by default):** the content whips in with motion blur while the background crossfades, the whole scene slowly pushes in, and `big`/`stamp` elements land with a short punch (the stamp also shakes). `"transition": "none"` on a scene makes a hard cut into it. Scene lengths and cue timing are the same with or without motion.
 - The visual area runs from y=230 to y=1400; captions sit at y≈1450. About 5 cards or 4 steps fit; more overflows into the captions (check the stills).
 
 ## `at`: when an element appears

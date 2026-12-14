@@ -12,6 +12,7 @@ The format:
 - 6–10 scenes with gradient backgrounds and an optional "brand" chip;
 - captions in groups of up to 4 words, with the spoken word in yellow;
 - elements that pop in on the exact word that mentions them.
+- motion: a whip with motion blur between scenes, a slow push-in, and a punch when a big number or a stamp lands. Keep it on; use `"transition": "none"` only where a hard cut reads better (e.g. a dramatic reveal).
 
 Everything is defined in one `video.json`: no code per video.
 
