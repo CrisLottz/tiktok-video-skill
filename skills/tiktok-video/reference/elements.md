@@ -1,6 +1,6 @@
 # video.json: format and element catalog
 
-One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/video.json`). Working example: `examples/demo_vlan.json` (4 scenes, almost every element).
+One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/video.json`). Working examples: `examples/demo_passwords_en.json` and `examples/demo_passwords_es.json` (the same 6-scene video in English and Spanish, with most elements).
 
 ## Top level
 

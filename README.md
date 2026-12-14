@@ -1,17 +1,19 @@
 # tiktok-video-skill
 
+**English** · [Español](README.es.md)
+
 An agent skill that turns an explanation into a **vertical TikTok-style video**: a neural TTS narrator, word-by-word captions, and cards, numbers, bars and timelines that pop in on the exact word the narrator says. Everything renders locally with [Remotion](https://www.remotion.dev/), and you also get a copy small enough to send on WhatsApp.
 
-You ask your agent ("explain our moving plan in a TikTok", "make a 1-minute video on what a VLAN is"). It writes the script, shows it to you, builds a `video.json`, checks a still of every scene and renders.
+You ask your agent ("explain our moving plan in a TikTok", "make a 1-minute video on why P@ssw0rd! is a bad password"). It writes the script, shows it to you, builds a `video.json`, checks a still of every scene and renders.
 
 <p align="center">
-  <img src="docs/scene1.jpg" width="200" alt="Hook scene with title and chip">
-  <img src="docs/scene2.jpg" width="200" alt="Cards popping in as they are named">
-  <img src="docs/scene3.jpg" width="200" alt="Timeline scene">
-  <img src="docs/scene4.jpg" width="200" alt="Bars and closing question">
+  <a href="https://github.com/CrisLottz/tiktok-video-skill/releases/download/demo-v1/demo_passwords_en.mp4"><img src="docs/en/demo.gif" width="200" alt="Animated preview: the hook and the leaked-password count popping in"></a>
+  <img src="docs/en/scene3.jpg" width="200" alt="Cards popping in as the narrator names them">
+  <img src="docs/en/scene4.jpg" width="200" alt="Two bars comparing the time to crack each password">
+  <img src="docs/en/scene5.jpg" width="200" alt="Timeline with the three steps">
 </p>
 
-<p align="center"><sub>Stills from <code>examples/demo_vlan.json</code> (Spanish narration, 39 s).</sub></p>
+<p align="center"><b><a href="https://github.com/CrisLottz/tiktok-video-skill/releases/download/demo-v1/demo_passwords_en.mp4">▶ Watch the demo with sound</a></b> (44 s, MP4)<br><sub>Made from <a href="skills/tiktok-video/examples/demo_passwords_en.json"><code>examples/demo_passwords_en.json</code></a>: voice <code>en-US-AvaMultilingualNeural</code>, music from the <code>tech</code> mood.</sub></p>
 
 ## Why it holds attention
 
@@ -40,14 +42,16 @@ video.json ──► tts.py (edge-tts) ──► audio per scene + timing of eve
 
 ```json
 {
-  "voice": "es-MX-DaliaNeural",
-  "brand": "Redes en 30 s",
+  "voice": "en-US-AvaMultilingualNeural",
+  "brand": "Security, explained",
+  "music": {"mood": "tech"},
   "scenes": [
     {
-      "say": "Sin VLANs harían falta tres switches. Con VLANs basta uno.",
+      "say": "Eight random characters fall in about seventeen hours. Five random words hold out for about nine years.",
       "items": [
-        {"type": "bar", "label": "Sin VLANs", "value": "3 switches", "pct": 90, "color": "red", "at": "tres"},
-        {"type": "bar", "label": "Con VLANs", "value": "1 switch", "pct": 32, "color": "green", "at": "uno"}
+        {"type": "heading", "text": "Length wins"},
+        {"type": "bar", "label": "8 random characters", "value": "≈ 17 hours", "pct": 30, "color": "red", "at": "eight"},
+        {"type": "bar", "label": "5 random words", "value": "≈ 9 years", "pct": 96, "color": "green", "at": "five"}
       ]
     }
   ]
@@ -165,17 +169,6 @@ With a CC BY track, `render` writes the credit to `out/<slug>_credits.txt`; past
 - **Remotion license:** Remotion is free for individuals, non-profits and companies with up to 3 employees. Larger companies need a [Remotion company license](https://www.remotion.dev/license).
 - **Flag emojis** render as letters on Windows, so flags are drawn with CSS (`flag` element).
 - **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Next: narrating with your own recorded voice.
-
-## En español
-
-Skill para agentes de IA que convierte una explicación en un **video vertical estilo TikTok**. Tiene:
-- narradora con voz neural;
-- subtítulos palabra por palabra;
-- tarjetas, números y líneas de tiempo que aparecen justo cuando la voz los menciona.
-
-Todo se renderiza en tu PC con Remotion, y además sale una copia de menos de 16 MB para mandarla por WhatsApp.
-
-Le pides a tu agente «explícale el plan en un TikTok». Escribe el guion y te lo enseña, arma el `video.json`, revisa una foto de cada escena y renderiza. Te pregunta qué voz usar cada vez; las voces en español incluyen acentos de México, España, Nicaragua y más.
 
 ## License
 

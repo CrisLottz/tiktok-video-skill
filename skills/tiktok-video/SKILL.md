@@ -67,7 +67,7 @@ Set them with `make.py config <key> <value>` when the user states one.
 
 - `make.py new <slug>` creates the folder and a skeleton.
 - Fill it in following `reference/elements.md`: format, the `at` rules and every element type.
-- Start from `examples/demo_vlan.json`.
+- Start from `examples/demo_passwords_es.json` (Spanish) or `examples/demo_passwords_en.json` (English).
 - Cue each element (`at`) to a word the voice says in that scene.
 - **Music mood** (`"music": {"mood": "..."}`), chosen from the topic:
 
