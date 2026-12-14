@@ -14,6 +14,7 @@ import {
 	useCurrentFrame,
 	useVideoConfig,
 } from 'remotion';
+import {useAudioData, visualizeAudio} from '@remotion/media-utils';
 
 // ---------------------------------------------------------------------------
 // Types and timing (PAD and TAIL are copied in scripts/make.py: change both)
@@ -32,6 +33,7 @@ export type Scene = {
 	duration?: number;
 	words?: Word[];
 	audioRev?: number; // changes when the scene's voice file is regenerated (make.py)
+	avatar?: boolean; // false hides the avatar in this scene
 };
 export type VideoProps = {
 	brand?: string;
@@ -43,6 +45,7 @@ export type VideoProps = {
 	sfx?: boolean;
 	musicTrack?: MusicTrack | null; // filled by make.py from video.json's `music`
 	cover?: {items?: Item[]; palette?: string[]}; // custom thumbnail; default: scene 1 fully built
+	avatar?: boolean | {color?: string}; // narrator avatar, only when the user asks for it
 	live?: boolean; // set by `make.py studio`: re-generated voice files get a new URL, so the browser doesn't play a cached one
 	scenes: Scene[];
 };
@@ -585,6 +588,72 @@ const Music: React.FC<{scenes: Scene[]; total: number; track: MusicTrack}> = ({s
 };
 
 // ---------------------------------------------------------------------------
+// Narrator avatar (opt-in): a small screen-faced robot under the captions whose mouth follows the voice
+// ---------------------------------------------------------------------------
+const AVATAR = 210; // px
+const syllables = (w: string) => Math.max(1, (norm(w).match(/[aeiouy]+/g) ?? []).length);
+
+// Fallback while the audio isn't decoded yet (Studio): open and close once per syllable of the current word.
+const mouthFromWords = (words: Word[], t: number) => {
+	const w = words.find((x) => t >= x.start && t < x.end);
+	if (!w) return 0;
+	const p = (t - w.start) / Math.max(0.05, w.end - w.start);
+	return Math.abs(Math.sin(Math.PI * p * syllables(w.text)));
+};
+
+const speechLevel = (bins: number[]) => bins.slice(1, 12).reduce((a, b) => a + b, 0) / 11;
+
+const Avatar: React.FC<{src: string; words: Word[]; color: string; offset: number}> = ({src, words, color, offset}) => {
+	const frame = useCurrentFrame();
+	const {fps} = useVideoConfig();
+	const audio = useAudioData(src);
+	// Self-calibrating: the loudness reference is the 90th percentile of this scene's speech, sampled once.
+	const ref = useMemo(() => {
+		if (!audio) return 1;
+		const n = Math.floor(audio.durationInSeconds * fps);
+		const levels: number[] = [];
+		for (let f = 0; f < n; f += Math.max(1, Math.floor(n / 60))) {
+			levels.push(speechLevel(visualizeAudio({fps, frame: f, audioData: audio, numberOfSamples: 32})));
+		}
+		levels.sort((a, b) => a - b);
+		return Math.max(1e-4, levels[Math.floor(levels.length * 0.9)] ?? 1);
+	}, [audio, fps]);
+	const open = audio
+		? // quiet stretches close the mouth, the loudest 10 % open it fully
+		  Math.min(1, Math.max(0, (speechLevel(visualizeAudio({fps, frame, audioData: audio, numberOfSamples: 32, smoothing: true})) / ref - 0.3) / 0.8))
+		: mouthFromWords(words, frame / fps);
+
+	const g = frame + offset; // global frame: idle motion and blinks continue across scene cuts
+	const bob = Math.sin(g / 14) * 4 - open * 3;
+	const blink = g % 107 < 4 || (g + 41) % 263 < 3 ? 0.12 : 1;
+	const mouthH = 6 + open * 30;
+	return (
+		<div style={{position: 'absolute', left: (1080 - AVATAR) / 2, top: 1690, width: AVATAR, height: AVATAR, transform: `translateY(${bob}px) rotate(${Math.sin(g / 23) * 2}deg)`}}>
+			<div style={{position: 'absolute', inset: 20, borderRadius: '50%', background: color, opacity: 0.18 + open * 0.25, filter: 'blur(28px)'}} />
+			<svg viewBox="0 0 200 200" width={AVATAR} height={AVATAR} style={{position: 'absolute', inset: 0, overflow: 'visible'}}>
+				<defs>
+					<linearGradient id="av-head" x1="0" y1="0" x2="0" y2="1">
+						<stop offset="0" stopColor="#f6f8fc" />
+						<stop offset="1" stopColor="#c9d1e3" />
+					</linearGradient>
+				</defs>
+				<line x1="100" y1="34" x2="100" y2="14" stroke="#c9d1e3" strokeWidth="6" strokeLinecap="round" />
+				<circle cx="100" cy="12" r={8 + open * 2} fill={color} />
+				<rect x="14" y="78" width="16" height="44" rx="8" fill={color} />
+				<rect x="170" y="78" width="16" height="44" rx="8" fill={color} />
+				<rect x="24" y="32" width="152" height="140" rx="42" fill="url(#av-head)" />
+				<rect x="40" y="50" width="120" height="102" rx="30" fill="#151a33" />
+				<g fill="#6ff3ff">
+					<rect x="62" y={86 - 13 * blink} width="20" height={26 * blink} rx="10" />
+					<rect x="118" y={86 - 13 * blink} width="20" height={26 * blink} rx="10" />
+					<rect x={100 - 20 + open * 3} y={128 - mouthH / 2} width={40 - open * 6} height={mouthH} rx={Math.min(mouthH / 2, 12)} />
+				</g>
+			</svg>
+		</div>
+	);
+};
+
+// ---------------------------------------------------------------------------
 // Scene and video
 // ---------------------------------------------------------------------------
 // `bottom` leaves room for the captions; the cover has none, so it centers the content (profile grids crop to 3:4).
@@ -613,6 +682,8 @@ export const Video: React.FC<VideoProps> = (props) => {
 	const display: Record<string, string> = {};
 	for (const [k, v] of Object.entries(props.display ?? {})) display[norm(k)] = v;
 	const total = totalFrames(props);
+	const avatarColor = typeof props.avatar === 'object' ? solid(props.avatar.color, YELLOW) : YELLOW;
+	const starts = scenes.map((_, i) => scenes.slice(0, i).reduce((acc, s, k) => acc + sceneFrames(s.duration ?? 3, k === scenes.length - 1), 0));
 	return (
 		<AbsoluteFill style={{fontFamily: FONT, background: '#000'}}>
 			<Series>
@@ -621,6 +692,7 @@ export const Video: React.FC<VideoProps> = (props) => {
 					const motion = props.motion !== false;
 					const whip = (k: number) => motion && k > 0 && k < scenes.length && scenes[k].transition !== 'none';
 					const colors = (k: number) => scenes[k].palette ?? palettes[k % palettes.length];
+					const voiceSrc = (k: number) => staticFile(`audio/s${k + 1}.mp3`) + (props.live && scenes[k].audioRev ? `?v=${scenes[k].audioRev}` : '');
 					return (
 						<Series.Sequence key={i} durationInFrames={frames}>
 							<Background colors={colors(i)} from={whip(i) ? colors(i - 1) : undefined} frames={motion ? frames : 0} />
@@ -629,7 +701,8 @@ export const Video: React.FC<VideoProps> = (props) => {
 								<SceneBody scene={s} first={i === 0} />
 								{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
 							</SceneMotion>
-							{s.duration ? <Audio src={staticFile(`audio/s${i + 1}.mp3`) + (props.live && s.audioRev ? `?v=${s.audioRev}` : '')} /> : null}
+							{s.duration ? <Audio src={voiceSrc(i)} /> : null}
+							{props.avatar && s.avatar !== false && s.duration ? <Avatar src={voiceSrc(i)} words={s.words ?? []} color={avatarColor} offset={starts[i]} /> : null}
 						</Series.Sequence>
 					);
 				})}
