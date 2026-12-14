@@ -139,7 +139,7 @@ Real recordings that are free to use, by mood. No AI music, and no corporate sto
 ```
 python skills/tiktok-video/scripts/make.py music                 # moods and collections, track counts
 python skills/tiktok-video/scripts/make.py music meme            # the tracks of one, with what each fits
-python skills/tiktok-video/scripts/make.py music fetch           # download the whole catalog now (~90 MB)
+python skills/tiktok-video/scripts/make.py music fetch           # download the whole catalog now (~85 MB)
 python skills/tiktok-video/scripts/make.py music add chill ~/Downloads/track.mp3
 python skills/tiktok-video/scripts/make.py music add my_game_ost ~/Music/ost/*.mp3 --copyrighted
 ```

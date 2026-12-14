@@ -79,7 +79,7 @@ Set them with `make.py config <key> <value>` when the user states one.
   | `upbeat` | happy lo-fi, the Minute Waltz, Mendelssohn's *Italian* | motivation, goals, money, sport |
   | `mystery` | Chopin preludes, Borodin's steppes, dark lo-fi | curious facts, history, space, true stories |
 
-  - The tracks are real recordings, listed in `music/catalog.json`: public-domain classical (Musopen) and CC0 lo-fi (HoliznaCC0). The first time a video uses one, `make.py` downloads it from the repo's release (2–3 MB); `make.py music fetch` gets them all ahead of time (~90 MB).
+  - The tracks are real recordings, listed in `music/catalog.json`: public-domain classical (Musopen) and CC0 lo-fi (HoliznaCC0). The first time a video uses one, `make.py` downloads it from the repo's release (2–3 MB); `make.py music fetch` gets them all ahead of time (~85 MB).
   - The same project always gets the same track of its mood. To choose one, `make.py music <mood>` lists them; set `"track"` to its id or part of its name. Prefer piano or lo-fi under a fast narrator; the orchestral pieces suit slower, more cinematic videos.
   - **`meme`**, only when the user asks for an ironic or parody video: the songs every reel uses (*Monkeys Spinning Monkeys*, *Sneaky Snitch*, *Investigations*, the elevator music, *In the Hall of the Mountain King*, phonk…). Run `make.py music meme`: each track says which joke it fits; pick it with `"track"`. Here the cliché is the point.
     Most are by Kevin MacLeod (CC BY 4.0), so the post needs a credit: `render` writes it to `out/<slug>_credits.txt`. Give it to the user to paste in the description.
