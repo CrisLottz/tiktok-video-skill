@@ -1,0 +1,51 @@
+{
+ "voice": "es-MX-DaliaNeural",
+ "rate": "+18%",
+ "brand": "Redes en 30 s",
+ "brandFlag": {"stripes": ["#0067c6", "#ffffff", "#0067c6"]},
+ "display": {"equisde": "XD"},
+ "scenes": [
+  {
+   "say": "¿Por qué la red de una escuela necesita VLANs? Te lo explico con un TikTok para retener tu atención, equisde.",
+   "items": [
+    {"type": "booklet", "top": "GUÍA RÁPIDA", "emoji": "🌐", "name": "VLAN", "sub": "EN 30 SEGUNDOS", "color": "#1f4e8a", "ink": "#ffffff"},
+    {"type": "title", "text": "¿Qué es una VLAN?", "size": 96},
+    {"type": "chip", "text": "explicado en TikTok XD", "at": "TikTok"},
+    {"type": "note", "text": "🤖 narrado por IA", "at": "atención"}
+   ]
+  },
+  {
+   "say": "Imagina un solo switch con tres grupos: profesores, alumnos e invitados. Sin VLANs, todos ven el tráfico de todos.",
+   "items": [
+    {"type": "heading", "text": "El problema"},
+    {"type": "row", "items": [
+     {"type": "card", "emoji": "👩‍🏫", "text": "Profesores", "at": "profesores"},
+     {"type": "card", "emoji": "🎒", "text": "Alumnos", "at": "alumnos"},
+     {"type": "card", "emoji": "🧳", "text": "Invitados", "at": "invitados"}
+    ]},
+    {"type": "stamp", "text": "❌ Todos ven todo", "at": "todos"},
+    {"type": "big", "text": "😬", "size": 160, "at": "todos#2"}
+   ]
+  },
+  {
+   "say": "Una VLAN separa la red en grupos lógicos. Cada grupo va en su propia red, aunque compartan el mismo cable. El resultado: más seguridad y menos tráfico.",
+   "items": [
+    {"type": "heading", "text": "La solución"},
+    {"type": "step", "year": "VLAN 10", "text": "👩‍🏫 Profesores", "at": "separa"},
+    {"type": "step", "year": "VLAN 20", "text": "🎒 Alumnos", "at": "propia"},
+    {"type": "step", "year": "VLAN 30", "text": "🧳 Invitados", "gold": true, "at": "cable"},
+    {"type": "card", "emoji": "🔒", "text": "Más seguridad, menos tráfico", "accent": "green", "at": "seguridad"}
+   ]
+  },
+  {
+   "say": "Sin VLANs harían falta tres switches. Con VLANs basta uno, y cada quien va en su carril. ¿Qué otra cosa quieres que te explique?",
+   "items": [
+    {"type": "flag", "stripes": ["#0067c6", "#ffffff", "#0067c6"], "size": 180},
+    {"type": "bar", "label": "Sin VLANs", "value": "3 switches", "pct": 90, "color": "red", "at": "tres"},
+    {"type": "bar", "label": "Con VLANs", "value": "1 switch", "pct": 32, "color": "green", "at": "uno"},
+    {"type": "progress", "label": "Orden en la red", "pct": 95, "at": "carril"},
+    {"type": "big", "text": "¿Qué más te explico? 👀", "size": 72, "at": "explique"}
+   ]
+  }
+ ]
+}

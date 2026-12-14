@@ -1,0 +1,13 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Video projects never live in the repo
+out/
+*.mp4
+*.mp3
+*.wav
+props.json
+.DS_Store
+Thumbs.db

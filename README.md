@@ -1,0 +1,118 @@
+# tiktok-video-skill
+
+An agent skill that turns an explanation into a **vertical TikTok-style video**: a neural TTS narrator, word-by-word captions, and cards, numbers, bars and timelines that pop in on the exact word the narrator says. Everything renders locally with [Remotion](https://www.remotion.dev/), and you also get a copy small enough to send on WhatsApp.
+
+You ask your agent ("explain our moving plan in a TikTok", "make a 1-minute video on what a VLAN is"). It writes the script, shows it to you, builds a `video.json`, checks a still of every scene and renders.
+
+<p align="center">
+  <img src="docs/scene1.jpg" width="200" alt="Hook scene with title and chip">
+  <img src="docs/scene2.jpg" width="200" alt="Cards popping in as they are named">
+  <img src="docs/scene3.jpg" width="200" alt="Timeline scene">
+  <img src="docs/scene4.jpg" width="200" alt="Bars and closing question">
+</p>
+
+<p align="center"><sub>Stills from <code>examples/demo_vlan.json</code> (Spanish narration, 39 s).</sub></p>
+
+## Why it holds attention
+
+- **Hook in the first sentence**, and a progress bar at the top so viewers see it's short.
+- **Captions in chunks of up to 4 words**, breaking at punctuation, with the spoken word highlighted. Many people watch on mute.
+- **Visuals synced to the narration:** every element has an `at` word and appears the moment the voice says it. The engine checks that the word is actually spoken before rendering.
+- **One idea per scene**, 6–10 scenes, 45–160 s in total.
+
+## How it works
+
+```
+video.json ──► tts.py (edge-tts) ──► audio per scene + timing of every word
+                                          │
+                                          ▼
+              Remotion engine (React) ──► one still per scene for review ──► full render
+                                                                                  │
+                                                                                  ▼
+                                                  master MP4 (TikTok/IG/YouTube) + WhatsApp copy ≤ 16 MB
+```
+
+- **No code per video.** A video is a JSON file: what the narrator says in each scene, plus the elements to show. Available elements: heading, title, card, chip, stamp, big number, bar, progress, timeline step, CSS flag, booklet, emoji, image, note and row ([full catalog](skills/tiktok-video/reference/elements.md)).
+- **Incremental.** Only scenes whose text, voice or speed changed are synthesized again.
+- **Gentle on your machine.** It renders with 2 threads: about 3 minutes of render per minute of video on a 6-core desktop CPU.
+
+```json
+{
+  "voice": "es-MX-DaliaNeural",
+  "brand": "Redes en 30 s",
+  "scenes": [
+    {
+      "say": "Sin VLANs harían falta tres switches. Con VLANs basta uno.",
+      "items": [
+        {"type": "bar", "label": "Sin VLANs", "value": "3 switches", "pct": 90, "color": "red", "at": "tres"},
+        {"type": "bar", "label": "Con VLANs", "value": "1 switch", "pct": 32, "color": "green", "at": "uno"}
+      ]
+    }
+  ]
+}
+```
+
+## Install
+
+Requirements:
+- [Node.js](https://nodejs.org/) 18+ and Python 3.10+ on `PATH`.
+- Internet, for the voices.
+- Tested on Windows 11; Linux and macOS use the same code paths.
+
+**As a Claude Code plugin:**
+
+```
+/plugin marketplace add CrisLottz/tiktok-video-skill
+/plugin install tiktok-video@tiktok-video-skill
+```
+
+**Or by hand.** Clone the repo and link `skills/tiktok-video` into your agent's skills folder, e.g. `~/.claude/skills/tiktok-video` (a junction on Windows: `New-Item -ItemType Junction`).
+
+**The first run sets itself up** (`make.py setup`, ~3 min):
+- a Python venv with edge-tts;
+- the Remotion engine and Chrome Headless Shell.
+
+They go to `%LOCALAPPDATA%\tiktok-video` (Windows) or `~/.local/share/tiktok-video`, never into the repo.
+
+## Use
+
+Ask your agent for a TikTok-style video about anything. It will ask which voice to use (see the [voice catalog](skills/tiktok-video/reference/voices.md)) and show you the script before generating.
+
+You can also drive it yourself:
+
+```
+python skills/tiktok-video/scripts/make.py new my_topic        # project folder + skeleton video.json
+python skills/tiktok-video/scripts/make.py voices my_topic es-MX-DaliaNeural,es-ES-AlvaroNeural
+python skills/tiktok-video/scripts/make.py preview my_topic    # audio + cue check + one still per scene
+python skills/tiktok-video/scripts/make.py render my_topic     # master + WhatsApp copy
+```
+
+Preferences (`make.py config <key> <value>`):
+
+| Key | What it does | Default |
+|---|---|---|
+| `projects_dir` | Where projects go | `~/Videos/tiktok-video` |
+| `narrator` | Who the narrator is ("Alex's assistant") | neutral narrator |
+| `voices` | Voices offered first | Dalia, Jorge, Álvaro |
+
+## Good to know
+
+- **Voices:** [edge-tts](https://github.com/rany2/edge-tts) uses Microsoft Edge's online read-aloud service. It's free and needs no key, but the narration text is sent to Microsoft, and it isn't an official API. For commercial work, consider a licensed TTS.
+- **Remotion license:** Remotion is free for individuals, non-profits and companies with up to 3 employees. Larger companies need a [Remotion company license](https://www.remotion.dev/license).
+- **Flag emojis** render as letters on Windows, so flags are drawn with CSS (`flag` element).
+- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: background music, subtle sound effects, transitions, thumbnails, live preview and an optional narrator avatar.
+
+## En español
+
+Skill para agentes de IA que convierte una explicación en un **video vertical estilo TikTok**. Tiene:
+- narradora con voz neural;
+- subtítulos palabra por palabra;
+- tarjetas, números y líneas de tiempo que aparecen justo cuando la voz los menciona.
+
+Todo se renderiza en tu PC con Remotion, y además sale una copia de menos de 16 MB para mandarla por WhatsApp.
+
+Le pides a tu agente «explícale el plan en un TikTok». Escribe el guion y te lo enseña, arma el `video.json`, revisa una foto de cada escena y renderiza. Te pregunta qué voz usar cada vez; las voces en español incluyen acentos de México, España, Nicaragua y más.
+
+## License
+
+MIT © CrisLottz

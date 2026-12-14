@@ -1,0 +1,15 @@
+{
+  "name": "tiktok-video-skill",
+  "description": "TikTok-style explainer videos made by your AI agent, rendered locally.",
+  "owner": { "name": "CrisLottz", "url": "https://github.com/CrisLottz" },
+  "plugins": [
+    {
+      "name": "tiktok-video",
+      "source": "./",
+      "description": "Make vertical TikTok-style explainer videos (neural TTS narrator, word-by-word captions, cards cued to the narration) locally with Remotion + edge-tts.",
+      "version": "0.1.0",
+      "homepage": "https://github.com/CrisLottz/tiktok-video-skill",
+      "license": "MIT"
+    }
+  ]
+}

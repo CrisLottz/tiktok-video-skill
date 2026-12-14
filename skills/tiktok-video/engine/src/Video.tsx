@@ -1,0 +1,420 @@
+// Engine for the vertical TikTok-style video. Everything comes from the props (video.json + voice timings):
+// each scene has its audio, its on-screen elements and word-by-word captions.
+// To add an element type: a component here, a case in <Element> and an entry in reference/elements.md.
+import React from 'react';
+import {
+	AbsoluteFill,
+	Audio,
+	Img,
+	Series,
+	interpolate,
+	spring,
+	staticFile,
+	useCurrentFrame,
+	useVideoConfig,
+} from 'remotion';
+
+// ---------------------------------------------------------------------------
+// Types and timing (PAD and TAIL are copied in scripts/make.py: change both)
+// ---------------------------------------------------------------------------
+export const FPS = 30;
+const PAD = 0.35; // breathing room at the end of each scene, in seconds
+const TAIL = 2.0; // the last scene stays on screen a bit longer
+
+export type Word = {text: string; start: number; end: number; pause?: boolean};
+export type Item = {type: string; at?: string | number; [key: string]: any};
+export type Scene = {say: string; items?: Item[]; palette?: string[]; duration?: number; words?: Word[]};
+export type VideoProps = {
+	brand?: string;
+	brandFlag?: Flag;
+	display?: Record<string, string>;
+	palettes?: string[][];
+	captions?: boolean;
+	scenes: Scene[];
+};
+type Flag = {stripes: string[]; weights?: number[]; vertical?: boolean; size?: number};
+
+export const sceneFrames = (duration: number, last: boolean) => Math.ceil((duration + (last ? TAIL : PAD)) * FPS);
+
+export const totalFrames = (p: VideoProps) =>
+	p.scenes.reduce((acc, s, i) => acc + sceneFrames(s.duration ?? 3, i === p.scenes.length - 1), 0);
+
+export const norm = (s: string) =>
+	s
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/[^a-z0-9]/g, '');
+
+// `at`: number = seconds; "word" = when the voice says it; "word#2" = the second time.
+const resolveAt = (at: Item['at'], words: Word[]): number => {
+	if (at === undefined || at === null || at === '') return 0;
+	if (typeof at === 'number') return Math.round(at * FPS);
+	const [key, nth] = String(at).split('#');
+	let seen = 0;
+	for (const w of words) {
+		if (norm(w.text) === norm(key) && ++seen === Number(nth || 1)) return Math.round(w.start * FPS);
+	}
+	console.warn(`at not found: ${at}`);
+	return 0;
+};
+
+// ---------------------------------------------------------------------------
+// Style
+// ---------------------------------------------------------------------------
+const FONT = '"Segoe UI", "Noto Sans", Arial, "Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif';
+const YELLOW = '#FFE14D';
+const PINK = '#FF5C93';
+const PALETTES = [
+	['#2b0a3d', '#7a1f5c'],
+	['#0f1b4d', '#5b2a86'],
+	['#0b3b3a', '#1f6f8b'],
+	['#3d0b0b', '#8a2b1f'],
+	['#14213d', '#2f6690'],
+	['#1d0b3d', '#3a2a86'],
+	['#3d1b0b', '#7a4a1f'],
+	['#0b2e3d', '#1f7a6a'],
+	['#3d0b2b', '#86205b'],
+];
+// Short names for solid colors (text, borders, bars) and for translucent card backgrounds.
+const SOLID: Record<string, string> = {
+	yellow: YELLOW,
+	pink: PINK,
+	red: '#ff6b6b',
+	green: '#6bff9e',
+	blue: '#9ad0ff',
+	white: '#ffffff',
+};
+const TINT: Record<string, string> = {
+	yellow: 'rgba(255,225,77,0.35)',
+	pink: 'rgba(255,92,147,0.55)',
+	red: 'rgba(255,107,107,0.45)',
+	green: 'rgba(107,255,158,0.35)',
+	blue: 'rgba(77,210,255,0.35)',
+};
+const solid = (c: string | undefined, fallback: string) => (c ? SOLID[c] ?? c : fallback);
+const tint = (c: string | undefined) => (c ? TINT[c] ?? c : 'rgba(255,255,255,0.12)');
+
+// ---------------------------------------------------------------------------
+// Entrance animation
+// ---------------------------------------------------------------------------
+const Pop: React.FC<{at: number; style?: React.CSSProperties; children: React.ReactNode}> = ({at, style, children}) => {
+	const frame = useCurrentFrame();
+	const {fps} = useVideoConfig();
+	const s = spring({frame: frame - at, fps, config: {damping: 14, stiffness: 160}});
+	const opacity = interpolate(frame - at, [0, 6], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+	const base = style?.transform ? ` ${style.transform}` : '';
+	return (
+		<div style={{...style, opacity, transform: `translateY(${(1 - s) * 60}px) scale(${0.85 + 0.15 * s})${base}`}}>
+			{children}
+		</div>
+	);
+};
+
+// ---------------------------------------------------------------------------
+// Elements
+// ---------------------------------------------------------------------------
+const FlagView: React.FC<{flag: Flag; w?: number}> = ({flag, w}) => {
+	const width = w ?? flag.size ?? 220;
+	const weights = flag.weights ?? flag.stripes.map(() => 1);
+	const sum = weights.reduce((a, b) => a + b, 0);
+	return (
+		<div
+			style={{
+				width,
+				height: width * 0.66,
+				borderRadius: Math.max(6, width / 22),
+				overflow: 'hidden',
+				display: 'flex',
+				flexDirection: flag.vertical ? 'row' : 'column',
+				boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+			}}
+		>
+			{flag.stripes.map((c, i) => (
+				<div key={i} style={{flex: weights[i] / sum, background: c}} />
+			))}
+		</div>
+	);
+};
+
+const CENTERED = new Set(['title', 'chip', 'stamp', 'big', 'note', 'flag', 'emoji', 'booklet', 'image']);
+
+const Element: React.FC<{item: Item; at: number; last: boolean; inRow?: boolean}> = ({item, at, last, inRow}) => {
+	const frame = useCurrentFrame();
+	const center: React.CSSProperties = CENTERED.has(item.type) && !inRow ? {alignSelf: 'center', textAlign: 'center'} : {};
+	switch (item.type) {
+		case 'heading':
+			return (
+				<Pop at={at} style={{color: solid(item.color, YELLOW), fontSize: item.size ?? 70, fontWeight: 900, marginBottom: 26, lineHeight: 1.1, textShadow: '0 6px 20px rgba(0,0,0,0.5)'}}>
+					{item.text}
+				</Pop>
+			);
+		case 'title':
+			return (
+				<Pop at={at} style={{...center, color: solid(item.color, 'white'), fontSize: item.size ?? 104, fontWeight: 900, lineHeight: 1.05, margin: '20px 0'}}>
+					{item.text}
+				</Pop>
+			);
+		case 'card': {
+			const big = Boolean(item.big);
+			return (
+				<Pop
+					at={at}
+					style={{
+						transformOrigin: 'left center',
+						display: 'flex',
+						alignItems: 'center',
+						gap: 26,
+						background: tint(item.accent),
+						border: '3px solid rgba(255,255,255,0.25)',
+						borderRadius: 34,
+						padding: big ? '34px 40px' : '24px 34px',
+						margin: '14px 0',
+						color: 'white',
+						fontSize: item.size ?? (big ? 58 : 46),
+						fontWeight: 800,
+						lineHeight: 1.15,
+						boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
+					}}
+				>
+					{item.emoji ? <span style={{fontSize: big ? 76 : 60}}>{item.emoji}</span> : null}
+					<span>{item.text}</span>
+				</Pop>
+			);
+		}
+		case 'chip':
+			return (
+				<Pop at={at} style={{...center, margin: '16px 0', background: solid(item.color, PINK), color: item.textColor ?? 'white', fontSize: item.size ?? 50, fontWeight: 900, borderRadius: 30, padding: '16px 36px', transform: `rotate(${item.tilt ?? -3}deg)`}}>
+					{item.text}
+				</Pop>
+			);
+		case 'stamp': {
+			const c = solid(item.color, PINK);
+			return (
+				<Pop at={at} style={{...center, margin: '22px 0', border: `6px solid ${c}`, color: c, fontSize: item.size ?? 52, fontWeight: 900, borderRadius: 18, padding: '10px 30px', transform: `rotate(${item.tilt ?? -4}deg)`, background: 'rgba(0,0,0,0.35)'}}>
+					{item.text}
+				</Pop>
+			);
+		}
+		case 'big':
+			return (
+				<Pop at={at} style={{...center, color: solid(item.color, YELLOW), fontSize: item.size ?? 140, fontWeight: 900, margin: '10px 0', lineHeight: 1.05, textShadow: '0 10px 30px rgba(0,0,0,0.5)'}}>
+					{item.text}
+				</Pop>
+			);
+		case 'bar': {
+			const grow = interpolate(frame - at, [0, 20], [0, item.pct ?? 50], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+			return (
+				<Pop at={at} style={{margin: '16px 0'}}>
+					<div style={{color: 'white', fontSize: 40, fontWeight: 800, marginBottom: 10}}>{item.label}</div>
+					<div style={{background: 'rgba(255,255,255,0.15)', borderRadius: 20, height: 74, overflow: 'hidden'}}>
+						<div style={{width: `${grow}%`, height: '100%', background: solid(item.color, YELLOW), borderRadius: 20, display: 'flex', alignItems: 'center', paddingLeft: 24, color: '#111', fontSize: 40, fontWeight: 900, whiteSpace: 'nowrap'}}>
+							{item.value}
+						</div>
+					</div>
+				</Pop>
+			);
+		}
+		case 'progress': {
+			const fill = interpolate(frame - at, [0, 30], [0, item.pct ?? 50], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+			return (
+				<Pop at={at} style={{margin: '14px 0'}}>
+					<div style={{color: 'white', fontSize: 42, fontWeight: 800, marginBottom: 12}}>{item.label}</div>
+					<div style={{background: 'rgba(255,255,255,0.15)', borderRadius: 24, height: 70, overflow: 'hidden', border: '3px solid rgba(255,255,255,0.3)'}}>
+						<div style={{width: `${fill}%`, height: '100%', background: `linear-gradient(90deg, ${SOLID.green}, ${YELLOW})`}} />
+					</div>
+				</Pop>
+			);
+		}
+		case 'step':
+			return (
+				<Pop at={at} style={{display: 'flex', gap: 30, alignItems: 'stretch', transformOrigin: 'left center'}}>
+					<div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', width: 60}}>
+						<div style={{width: 50, height: 50, borderRadius: '50%', background: item.gold ? YELLOW : 'white', border: '8px solid rgba(0,0,0,0.25)'}} />
+						{last ? null : <div style={{flex: 1, width: 8, background: 'rgba(255,255,255,0.5)', minHeight: 90}} />}
+					</div>
+					<div style={{paddingBottom: 30}}>
+						<div style={{color: YELLOW, fontSize: 50, fontWeight: 900}}>{item.year}</div>
+						<div style={{color: 'white', fontSize: 44, fontWeight: 800, lineHeight: 1.15}}>{item.text}</div>
+					</div>
+				</Pop>
+			);
+		case 'flag':
+			return (
+				<Pop at={at} style={{...center, margin: '20px 0'}}>
+					<FlagView flag={item as unknown as Flag} />
+				</Pop>
+			);
+		case 'emoji':
+			return (
+				<Pop at={at} style={{...center, fontSize: item.size ?? 200, lineHeight: 1.1}}>
+					{item.char}
+				</Pop>
+			);
+		case 'booklet':
+			return (
+				<Pop at={at} style={{...center, margin: '10px 0'}}>
+					<div style={{width: 400, height: 560, background: `linear-gradient(160deg, ${item.color ?? '#7a1424'}, #00000088)`, backgroundColor: item.color ?? '#7a1424', borderRadius: 28, boxShadow: '0 20px 60px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: '50px 0', color: item.ink ?? '#f3d27a', fontWeight: 800, textAlign: 'center'}}>
+						<div style={{fontSize: 30, letterSpacing: 3}}>{item.top ?? ''}</div>
+						<div style={{fontSize: 120}}>{item.emoji ?? ''}</div>
+						<div>
+							<div style={{fontSize: 44, letterSpacing: 4}}>{item.name ?? ''}</div>
+							<div style={{fontSize: 30, letterSpacing: 3, marginTop: 8}}>{item.sub ?? ''}</div>
+						</div>
+					</div>
+				</Pop>
+			);
+		case 'image':
+			return (
+				<Pop at={at} style={{...center, margin: '14px 0'}}>
+					<Img src={staticFile(item.src)} style={{width: item.width ?? 800, borderRadius: item.radius ?? 28, boxShadow: '0 16px 48px rgba(0,0,0,0.45)'}} />
+				</Pop>
+			);
+		case 'note':
+			return (
+				<Pop at={at} style={{...center, marginTop: 16, color: 'rgba(255,255,255,0.8)', fontSize: item.size ?? 34, fontWeight: 600}}>
+					{item.text}
+				</Pop>
+			);
+		case 'spacer':
+			return <div style={{height: item.h ?? 40}} />;
+		default:
+			return (
+				<div style={{color: 'red', fontSize: 40}}>
+					Unknown element type: {item.type}
+				</div>
+			);
+	}
+};
+
+// ---------------------------------------------------------------------------
+// Background, header, progress bar and captions
+// ---------------------------------------------------------------------------
+const Background: React.FC<{colors: string[]}> = ({colors}) => {
+	const frame = useCurrentFrame();
+	const x = Math.sin(frame / 50) * 120;
+	const y = Math.cos(frame / 65) * 160;
+	return (
+		<AbsoluteFill style={{background: `linear-gradient(160deg, ${colors[0]}, ${colors[1]})`}}>
+			<div style={{position: 'absolute', left: 620 + x, top: 260 + y, width: 520, height: 520, borderRadius: '50%', background: PINK, opacity: 0.22, filter: 'blur(90px)'}} />
+			<div style={{position: 'absolute', left: 60 - x, top: 1150 - y, width: 600, height: 600, borderRadius: '50%', background: '#4dd2ff', opacity: 0.18, filter: 'blur(100px)'}} />
+		</AbsoluteFill>
+	);
+};
+
+const Header: React.FC<{brand?: string; flag?: Flag; index: number; total: number}> = ({brand, flag, index, total}) => (
+	<div style={{position: 'absolute', top: 90, left: 70, right: 70, display: 'flex', justifyContent: brand ? 'space-between' : 'flex-end', alignItems: 'center', fontFamily: FONT}}>
+		{brand ? (
+			<div style={{display: 'flex', alignItems: 'center', gap: 18, background: 'rgba(0,0,0,0.35)', borderRadius: 40, padding: '14px 28px'}}>
+				{flag ? <FlagView flag={flag} w={56} /> : null}
+				<span style={{color: 'white', fontSize: 38, fontWeight: 800}}>{brand}</span>
+			</div>
+		) : null}
+		<span style={{color: 'rgba(255,255,255,0.8)', fontSize: 36, fontWeight: 700}}>
+			{index + 1}/{total}
+		</span>
+	</div>
+);
+
+const ProgressBar: React.FC<{total: number}> = ({total}) => {
+	const frame = useCurrentFrame();
+	return <div style={{position: 'absolute', top: 0, left: 0, height: 14, width: `${(frame / total) * 100}%`, background: YELLOW}} />;
+};
+
+const chunk = (words: Word[]) => {
+	const out: Word[][] = [];
+	let cur: Word[] = [];
+	for (const w of words) {
+		cur.push(w);
+		if (w.pause || cur.length >= 4) {
+			out.push(cur);
+			cur = [];
+		}
+	}
+	if (cur.length) out.push(cur);
+	return out;
+};
+
+const Captions: React.FC<{words: Word[]; display: Record<string, string>}> = ({words, display}) => {
+	const frame = useCurrentFrame();
+	const t = frame / FPS;
+	const chunks = chunk(words);
+	if (!chunks.length || t < chunks[0][0].start) return null;
+	let active = chunks.findIndex((c, i) => t >= c[0].start && (i === chunks.length - 1 || t < chunks[i + 1][0].start));
+	if (active < 0) active = chunks.length - 1;
+	const c = chunks[active];
+	return (
+		<div style={{position: 'absolute', left: 60, right: 60, top: 1450, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 30, rowGap: 6}}>
+			{c.map((w, i) => {
+				const on = t >= w.start && t < (c[i + 1]?.start ?? w.end + 0.6);
+				return (
+					<span
+						key={i}
+						style={{
+							display: 'inline-block',
+							padding: '0 8px',
+							fontFamily: FONT,
+							fontSize: 88,
+							fontWeight: 900,
+							color: on ? YELLOW : 'white',
+							transform: on ? 'scale(1.06)' : 'scale(1)',
+							WebkitTextStroke: '14px black',
+							paintOrder: 'stroke fill',
+							textShadow: '0 8px 24px rgba(0,0,0,0.6)',
+							lineHeight: 1.25,
+						}}
+					>
+						{display[norm(w.text)] ?? w.text}
+					</span>
+				);
+			})}
+		</div>
+	);
+};
+
+// ---------------------------------------------------------------------------
+// Scene and video
+// ---------------------------------------------------------------------------
+const SceneBody: React.FC<{scene: Scene}> = ({scene}) => {
+	const words = scene.words ?? [];
+	const items = scene.items ?? [];
+	return (
+		<div style={{position: 'absolute', top: 230, left: 70, right: 70, bottom: 520, display: 'flex', flexDirection: 'column', justifyContent: 'center', fontFamily: FONT}}>
+			{items.map((item, i) =>
+				item.type === 'row' ? (
+					<div key={i} style={{display: 'flex', flexWrap: 'wrap', gap: 18, justifyContent: item.center ? 'center' : 'flex-start'}}>
+						{(item.items ?? []).map((sub: Item, j: number) => (
+							<Element key={j} item={sub} at={resolveAt(sub.at, words)} last inRow />
+						))}
+					</div>
+				) : (
+					<Element key={i} item={item} at={resolveAt(item.at, words)} last={item.type === 'step' && items[i + 1]?.type !== 'step'} />
+				),
+			)}
+		</div>
+	);
+};
+
+export const Video: React.FC<VideoProps> = (props) => {
+	const scenes = props.scenes ?? [];
+	const palettes = props.palettes?.length ? props.palettes : PALETTES;
+	const display: Record<string, string> = {};
+	for (const [k, v] of Object.entries(props.display ?? {})) display[norm(k)] = v;
+	const total = totalFrames(props);
+	return (
+		<AbsoluteFill style={{fontFamily: FONT, background: '#000'}}>
+			<Series>
+				{scenes.map((s, i) => (
+					<Series.Sequence key={i} durationInFrames={sceneFrames(s.duration ?? 3, i === scenes.length - 1)}>
+						<Background colors={s.palette ?? palettes[i % palettes.length]} />
+						<Header brand={props.brand} flag={props.brandFlag} index={i} total={scenes.length} />
+						<SceneBody scene={s} />
+						{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
+						{s.duration ? <Audio src={staticFile(`audio/s${i + 1}.mp3`)} /> : null}
+					</Series.Sequence>
+				))}
+			</Series>
+			<ProgressBar total={total} />
+		</AbsoluteFill>
+	);
+};
