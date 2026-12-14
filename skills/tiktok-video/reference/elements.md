@@ -15,6 +15,7 @@ One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/v
 | `captions` | no | `false` hides the word-by-word captions. |
 | `motion` | no | `false` turns off all motion: transitions, slow push-in and the punch on `big`/`stamp`. On by default. |
 | `sfx` | no | `false` turns off the sound effects. On by default. |
+| `music` | no | Background music. `{"mood": "chill"}` picks a track of that mood from the library (`chill`, `tech`, `emotional`, `upbeat`, `mystery`); `{"file": "path"}` uses a given file (relative to the project); `false` turns it off. Add `"volume_db": -3` (or `+3`) to adjust. Default: `chill`. |
 | `scenes` | yes | List of scenes, in order. |
 
 ## Scene
@@ -45,6 +46,8 @@ One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/v
 - a whoosh on every whip transition.
 
 Headings, titles and notes are silent. Two effects never sound closer than ~130 ms, and nothing sounds right around a scene change, so elements that appear together make one sound. Any element can override its sound with `"sfx": "pop" | "tick" | "thud" | "whoosh" | "none"`.
+
+**Background music:** `make.py` measures the loudness of the track and of the voice and sets the music 16 dB under the voice while it speaks and 8 dB under it in pauses longer than ~0.6 s and in the ending. It ducks fast before the voice comes in and rises slowly; it fades in over 0.5 s and out over 1.5 s. A track shorter than the video loops with a 1 s crossfade. The same project always gets the same track of its mood.
 
 Colors accept short names (`yellow`, `pink`, `red`, `green`, `blue`, `white`) or any CSS color. `size` overrides the font size in px wherever it appears.
 

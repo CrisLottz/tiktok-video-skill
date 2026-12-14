@@ -14,6 +14,7 @@ The format:
 - elements that pop in on the exact word that mentions them.
 - motion: a whip with motion blur between scenes, a slow push-in, and a punch when a big number or a stamp lands. Keep it on; use `"transition": "none"` only where a hard cut reads better (e.g. a dramatic reveal).
 - subtle sound effects on every visual beat (pop, tick, thud, whoosh), synthesized locally and mixed far below the voice. Always on; silence one element with `"sfx": "none"` if it feels busy.
+- background music that fits the topic, ducked under the voice and rising a little in pauses and at the end.
 
 Everything is defined in one `video.json`: no code per video.
 
@@ -39,6 +40,7 @@ Set them with `make.py config <key> <value>` when the user states one.
   - Catalog: `reference/voices.md`.
   - If they want to hear them, write the script first, then run `make.py voices <project> v1,v2,v3`. It reads the first scene in each voice into `<project>/voices/`; give the user the paths.
 - **Speed:** `+18%` by default. Mention it only if the user asks for slower or faster.
+- **Music:** don't ask. It's on unless the user says no music (`"music": false`). Pick the mood that best fits the topic (see §3) and say which one in the script table.
 - **Audience, goal and length:** ask only what the request doesn't already make clear.
 
 ## 2. Write the script (show it before generating)
@@ -65,6 +67,18 @@ Set them with `make.py config <key> <value>` when the user states one.
 - Fill it in following `reference/elements.md`: format, the `at` rules and every element type.
 - Start from `examples/demo_vlan.json`.
 - Cue each element (`at`) to a word the voice says in that scene.
+- **Music mood** (`"music": {"mood": "..."}`), chosen from the topic:
+
+  | Mood | Sound | Topics |
+  |---|---|---|
+  | `chill` | lo-fi / chill hop, warm keys, soft drums | plans, how-tos, personal explainers (default) |
+  | `tech` | minimal electronic / study beats | tech, science, data, tutorials |
+  | `emotional` | soft piano or ambient pads | heartfelt, farewells, health, hard news |
+  | `upbeat` | lo-fi trap / light hip-hop with drive | motivation, goals, money, sport |
+  | `mystery` | dark ambient, cinematic texture | curious facts, history, space, true stories |
+
+  Never use "corporate" stock music: ukulele, claps, "inspiring" build-ups, EDM drops or anything with vocals (it fights the narrator).
+  `make.py music` lists the library. If the chosen mood has no tracks, the render goes on without music and prints a warning: tell the user, and that they can add tracks with `make.py music add <mood> <file>`.
 
 ## 4. Preview: voice and one still per scene
 

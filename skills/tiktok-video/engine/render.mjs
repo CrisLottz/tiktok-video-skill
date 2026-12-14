@@ -2,6 +2,7 @@
 // once per frame). Called by scripts/make.py; no need to run it by hand.
 //   node render.mjs --props props.json --public <proyecto>/public --outdir <dir> --stills 10,200
 //   node render.mjs --props props.json --public <proyecto>/public --video out.mp4 --concurrency 2 --crf 20
+//   node render.mjs --props props.json --public <proyecto>/public --audio mix.wav     (audio only, to check the mix)
 import {bundle} from '@remotion/bundler';
 import {renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import fs from 'node:fs';
@@ -26,6 +27,11 @@ if (args.stills) {
 		await renderStill({serveUrl, composition, frame, output, inputProps});
 		console.log(`still ${output}`);
 	}
+}
+
+if (args.audio) {
+	await renderMedia({serveUrl, composition, codec: 'wav', outputLocation: args.audio, inputProps, concurrency: 2});
+	console.log(`audio ${args.audio}`);
 }
 
 if (args.video) {
