@@ -430,16 +430,18 @@ def check(props, fatal=True):
         frames = scene_frames(s["duration"], i == n)
         cues = []
         items = s.get("items", [])
-        for it in items + [sub for it in items if it.get("type") == "row" for sub in it.get("items", [])]:
-            at = it.get("at")
-            if isinstance(at, (int, float)):
-                cues.append(round(at * FPS))
+        timed = [(it.get("at"), True) for it in items + [sub for it in items if it.get("type") == "row" for sub in it.get("items", [])]]
+        timed += [(fx.get(k), k == "at") for fx in s.get("fx", []) for k in ("at", "until")]  # effects: start and end
+        for at, cue in timed:
+            if isinstance(at, (int, float)) and not isinstance(at, bool):
+                if cue:
+                    cues.append(round(at * FPS))
             elif isinstance(at, str) and at:
                 key, _, nth = at.partition("#")
                 hits = [k for k, w in enumerate(words) if w == norm(key)]
                 if len(hits) < int(nth or 1):
                     errors.append(f"scene {i}: '{at}' is not spoken (words: {' '.join(w['text'] for w in s['words'])})")
-                else:
+                elif cue:
                     cues.append(round(s["words"][hits[int(nth or 1) - 1]]["start"] * FPS))
         flat = [sub for it in items for sub in (it.get("items", []) if it.get("type") == "row" else [it])]
         if i == 1 and flat and not any(it.get("at") in (None, "", 0) for it in flat) and 0 not in cues:
@@ -496,12 +498,14 @@ def render(proj, crf=20):
     run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", cover, "-q:v", "3", cover_jpg])
 
     wa = out / f"{slug}_whatsapp.mp4"
-    for q in (27, 30, 33, 36):
-        run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", master, "-c:v", "libx264", "-preset", "slow",
+    # Full size first; long or grainy videos (scene effects) then drop to 720p, which WhatsApp shows anyway.
+    for q, h in ((27, 1920), (30, 1920), (28, 1280), (31, 1280), (34, 1280)):
+        scale = [] if h == 1920 else ["-vf", f"scale={h * 9 // 16}:{h}:flags=lanczos"]
+        run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", master, *scale, "-c:v", "libx264", "-preset", "slow",
              "-crf", str(q), "-threads", "2", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
              "-c:a", "aac", "-b:a", "128k", wa])
         mb = wa.stat().st_size / 2**20
-        print(f"whatsapp crf {q}: {mb:.1f} MB")
+        print(f"whatsapp crf {q} {h}p: {mb:.1f} MB")
         if mb <= WHATSAPP_MB:
             break
     print(f"DONE\n  WhatsApp: {wa}\n  Full quality (TikTok/Instagram/YouTube): {master}\n  Cover: {cover_jpg}")

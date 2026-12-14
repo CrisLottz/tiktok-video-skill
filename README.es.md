@@ -22,6 +22,7 @@ Le pides a tu agente «explícale nuestro plan de mudanza en un TikTok» o «haz
 - **Lo visual sincronizado con la voz:** cada elemento tiene una palabra `at` y aparece en el momento en que la voz la dice. El motor comprueba que esa palabra de verdad se diga antes de renderizar.
 - **Una idea por escena**, de 6 a 10 escenas, de 45 a 160 s en total.
 - **Movimiento y sonido:** el contenido entra con un barrido con desenfoque de movimiento, cada escena se acerca despacio, y cada elemento cae con un sonido suave sintetizado (pop, tic, golpe, whoosh) mezclado muy por debajo de la voz.
+- **Efectos de escena para videos que se sienten, no solo se leen:** shaders WebGL y capas dibujados en la GPU (geometría con los ojos cerrados, una figura que se disuelve, un túnel rojo de pánico, oscuridad, una luz que se enciende) y un latido que se oye, con un monitor de ECG que marca cada latido, también los que se adelantan.
 - **Música de fondo según el tema,** bajo la voz y subiendo un poco en las pausas. Son grabaciones reales y de uso libre: clásica de dominio público y lo-fi CC0, más una colección `meme` con las canciones de siempre de los reels para videos irónicos. Tú eliges el ánimo (o el agente lo elige según el tema); el volumen se ajusta midiendo la pista y la voz.
 
 ## Cómo funciona
@@ -36,7 +37,7 @@ video.json ──► tts.py (edge-tts) ──► audio por escena + tiempo de ca
                                                     MP4 maestro (TikTok/IG/YouTube) + copia para WhatsApp ≤ 16 MB
 ```
 
-- **Sin código por video.** Un video es un archivo JSON: lo que dice la narradora en cada escena y los elementos que se muestran. Elementos disponibles: encabezado, título, tarjeta, chip, sello, número grande, barra, progreso, paso de línea de tiempo, bandera en CSS, libreta, emoji, imagen, nota y fila ([catálogo completo](skills/tiktok-video/reference/elements.md), en inglés).
+- **Sin código por video.** Un video es un archivo JSON: lo que dice la narradora en cada escena y los elementos que se muestran. Elementos disponibles: encabezado, título, tarjeta, chip, sello, número grande, barra, progreso, paso de línea de tiempo, bandera en CSS, libreta, emoji, imagen, nota, fila, monitor cardíaco y reloj, más efectos de escena ([catálogo completo](skills/tiktok-video/reference/elements.md), en inglés).
 - **Incremental.** Solo se vuelven a sintetizar las escenas cuyo texto, voz o velocidad cambiaron.
 - **No te satura la máquina.** Renderiza con 2 hilos: unos 3 minutos de render por minuto de video en un CPU de escritorio de 6 núcleos.
 

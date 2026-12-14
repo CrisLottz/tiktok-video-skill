@@ -22,6 +22,7 @@ You ask your agent ("explain our moving plan in a TikTok", "make a 1-minute vide
 - **Visuals synced to the narration:** every element has an `at` word and appears the moment the voice says it. The engine checks that the word is actually spoken before rendering.
 - **One idea per scene**, 6–10 scenes, 45–160 s in total.
 - **Motion and sound:** content whips between scenes with motion blur, scenes slowly push in, and every element lands with a soft synthesized sound (pop, tick, thud, whoosh) mixed well below the voice.
+- **Scene effects for videos that should be felt, not just read:** WebGL shaders and overlays drawn on the GPU (closed-eye geometry, a dissolving figure, a red panic tunnel, darkness, a light switching on) and a heartbeat you hear, with an ECG monitor that shows every beat, early ones included.
 - **Background music that fits the topic,** ducked under the voice and rising a little in the pauses. Real recordings, free to use: public-domain classical and CC0 lo-fi, plus a `meme` collection of the songs every reel uses for ironic videos. You choose the mood (or the agent picks it from the topic); the level is set by measuring the track and the voice.
 
 ## How it works
@@ -36,7 +37,7 @@ video.json ──► tts.py (edge-tts) ──► audio per scene + timing of eve
                                                   master MP4 (TikTok/IG/YouTube) + WhatsApp copy ≤ 16 MB
 ```
 
-- **No code per video.** A video is a JSON file: what the narrator says in each scene, plus the elements to show. Available elements: heading, title, card, chip, stamp, big number, bar, progress, timeline step, CSS flag, booklet, emoji, image, note and row ([full catalog](skills/tiktok-video/reference/elements.md)).
+- **No code per video.** A video is a JSON file: what the narrator says in each scene, plus the elements to show. Available elements: heading, title, card, chip, stamp, big number, bar, progress, timeline step, CSS flag, booklet, emoji, image, note, row, heart monitor and clock, plus scene effects ([full catalog](skills/tiktok-video/reference/elements.md)).
 - **Incremental.** Only scenes whose text, voice or speed changed are synthesized again.
 - **Gentle on your machine.** It renders with 2 threads: about 3 minutes of render per minute of video on a 6-core desktop CPU.
 
