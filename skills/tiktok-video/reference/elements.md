@@ -15,7 +15,7 @@ One file per video, in the project folder (`<projects_dir>/<YYYY-MM-DD>_<slug>/v
 | `captions` | no | `false` hides the word-by-word captions. |
 | `motion` | no | `false` turns off all motion: transitions, slow push-in and the punch on `big`/`stamp`. On by default. |
 | `sfx` | no | `false` turns off the sound effects. On by default. |
-| `music` | no | Background music. `{"mood": "chill"}` picks a track of that mood from the library (`chill`, `tech`, `emotional`, `upbeat`, `mystery`); `{"file": "path"}` uses a given file (relative to the project); `false` turns it off. Add `"volume_db": -3` (or `+3`) to adjust. Default: `chill`. |
+| `music` | no | Background music. `{"mood": "chill"}` picks a track of that mood (`chill`, `tech`, `emotional`, `upbeat`, `mystery`), of `meme`, or of one of the user's own collections. Add `"track": "sneaky"` to choose one by id or part of its name (without `mood`, it searches the whole library). `{"file": "path"}` uses a given file (relative to the project); `false` turns it off. Add `"volume_db": -3` (or `+3`) to adjust. Default: `chill`. |
 | `cover` | no | A custom thumbnail: `{"items": [...], "palette": ["#111", "#333"]}`. Without it, the thumbnail is scene 1 with every element in place. |
 | `avatar` | no | **Only when the user asks for it.** `true` adds a small robot narrator under the captions whose mouth follows the voice; `{"color": "pink"}` changes its accent color (default yellow). A scene with `"avatar": false` hides it. |
 | `scenes` | yes | List of scenes, in order. |
