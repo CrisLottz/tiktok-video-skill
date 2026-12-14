@@ -104,6 +104,24 @@ def setup():
             sys.exit("Node.js (npm) is not on PATH.")
         run([npm, "install", "--no-audit", "--no-fund", "--loglevel=error"], cwd=ENGINE)
         stamp.write_text(pkg, encoding="utf-8")
+    sound_effects()
+
+
+def sound_effects():
+    """Synthesize the sound effects once (again only when scripts/sfx.py changes its VERSION)."""
+    src = (SKILL / "scripts" / "sfx.py").read_text(encoding="utf-8")
+    version = re.search(r'^VERSION = "([^"]+)"', src, re.M).group(1)
+    stamp = BASE / "sfx" / "VERSION"
+    if not stamp.exists() or stamp.read_text(encoding="utf-8") != version:
+        run([sys.executable, SKILL / "scripts" / "sfx.py", BASE / "sfx"])
+
+
+def stage(proj):
+    """Copy the shared assets the engine loads with staticFile() into the project's public folder."""
+    dst = proj / "public" / "sfx"
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in (BASE / "sfx").glob("*.wav"):
+        shutil.copy2(f, dst / f.name)
 
 
 def ffmpeg():
@@ -189,6 +207,7 @@ def check(props):
 
 
 def node_render(proj, *extra):
+    stage(proj)
     run(["node", ENGINE / "render.mjs", "--props", proj / "props.json", "--public", proj / "public", *extra], cwd=ENGINE)
 
 
