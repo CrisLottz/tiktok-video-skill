@@ -332,6 +332,10 @@ def check(props, fatal=True):
                     errors.append(f"scene {i}: '{at}' is not spoken (words: {' '.join(w['text'] for w in s['words'])})")
                 else:
                     cues.append(round(s["words"][hits[int(nth or 1) - 1]]["start"] * FPS))
+        flat = [sub for it in items for sub in (it.get("items", []) if it.get("type") == "row" else [it])]
+        if i == 1 and flat and not any(it.get("at") in (None, "", 0) for it in flat) and 0 not in cues:
+            print("warning: scene 1 has nothing on screen at frame 0 (the WhatsApp preview and default cover), so its first "
+                  "element is shown from frame 0. Better: open scene 1 with the hook visual (title + booklet/emoji/big) without `at`.")
         ranges.append((acc, frames, cues))
         print(f"scene {i}: frames {acc}-{acc + frames - 1} ({s['duration']:.1f}s, {len(cues)} cues)")
         acc += frames
