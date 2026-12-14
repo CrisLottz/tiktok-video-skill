@@ -41,6 +41,7 @@ export type VideoProps = {
 	motion?: boolean;
 	sfx?: boolean;
 	musicTrack?: MusicTrack | null; // filled by make.py from video.json's `music`
+	cover?: {items?: Item[]; palette?: string[]}; // custom thumbnail; default: scene 1 fully built
 	scenes: Scene[];
 };
 // gains are linear volumes computed by make.py from the measured loudness of the track and the voice
@@ -70,6 +71,14 @@ const resolveAt = (at: Item['at'], words: Word[]): number => {
 	}
 	console.warn(`at not found: ${at}`);
 	return 0;
+};
+
+// Elements of the first scene that appear at 0 are already on screen in frame 0 (no entrance animation),
+// so the first frame works as the preview WhatsApp shows and as the default cover on platforms.
+const SETTLED = -1000;
+const cueFrame = (it: Item, scene: Scene, first: boolean): number => {
+	const f = resolveAt(it.at, scene.words ?? []);
+	return first && f === 0 ? SETTLED : f;
 };
 
 // ---------------------------------------------------------------------------
@@ -329,9 +338,11 @@ const Header: React.FC<{brand?: string; flag?: Flag; index: number; total: numbe
 				<span style={{color: 'white', fontSize: 38, fontWeight: 800}}>{brand}</span>
 			</div>
 		) : null}
-		<span style={{color: 'rgba(255,255,255,0.8)', fontSize: 36, fontWeight: 700}}>
-			{index + 1}/{total}
-		</span>
+		{total > 0 ? (
+			<span style={{color: 'rgba(255,255,255,0.8)', fontSize: 36, fontWeight: 700}}>
+				{index + 1}/{total}
+			</span>
+		) : null}
 	</div>
 );
 
@@ -402,10 +413,11 @@ const WHIP_PX = 170;
 const WHIP_BLUR = 18;
 type Impact = {frame: number; shake: boolean};
 
-const impacts = (scene: Scene): Impact[] =>
+const impacts = (scene: Scene, first: boolean): Impact[] =>
 	(scene.items ?? [])
 		.filter((it) => it.type === 'big' || it.type === 'stamp')
-		.map((it) => ({frame: resolveAt(it.at, scene.words ?? []), shake: it.type === 'stamp'}));
+		.map((it) => ({frame: cueFrame(it, scene, first), shake: it.type === 'stamp'}))
+		.filter((h) => h.frame >= 0);
 
 const SceneMotion: React.FC<{
 	frames: number;
@@ -478,7 +490,8 @@ const sfxEvents = (scenes: Scene[], motion: boolean): Sfx[] => {
 		const items = (s.items ?? []).flatMap((it) => (it.type === 'row' ? it.items ?? [] : [it]));
 		for (const it of items) {
 			const name = it.sfx ?? SFX_FOR[it.type];
-			if (name && name !== 'none') events.push({frame: start + resolveAt(it.at, s.words ?? []), name});
+			const at = cueFrame(it, s, i === 0);
+			if (name && name !== 'none' && at >= 0) events.push({frame: start + at, name});
 		}
 		start += sceneFrames(s.duration ?? 3, i === scenes.length - 1);
 	});
@@ -572,20 +585,20 @@ const Music: React.FC<{scenes: Scene[]; total: number; track: MusicTrack}> = ({s
 // ---------------------------------------------------------------------------
 // Scene and video
 // ---------------------------------------------------------------------------
-const SceneBody: React.FC<{scene: Scene}> = ({scene}) => {
-	const words = scene.words ?? [];
+// `bottom` leaves room for the captions; the cover has none, so it centers the content (profile grids crop to 3:4).
+const SceneBody: React.FC<{scene: Scene; first?: boolean; bottom?: number}> = ({scene, first = false, bottom = 520}) => {
 	const items = scene.items ?? [];
 	return (
-		<div style={{position: 'absolute', top: 230, left: 70, right: 70, bottom: 520, display: 'flex', flexDirection: 'column', justifyContent: 'center', fontFamily: FONT}}>
+		<div style={{position: 'absolute', top: 230, left: 70, right: 70, bottom, display: 'flex', flexDirection: 'column', justifyContent: 'center', fontFamily: FONT}}>
 			{items.map((item, i) =>
 				item.type === 'row' ? (
 					<div key={i} style={{display: 'flex', flexWrap: 'wrap', gap: 18, justifyContent: item.center ? 'center' : 'flex-start'}}>
 						{(item.items ?? []).map((sub: Item, j: number) => (
-							<Element key={j} item={sub} at={resolveAt(sub.at, words)} last inRow />
+							<Element key={j} item={sub} at={cueFrame(sub, scene, first)} last inRow />
 						))}
 					</div>
 				) : (
-					<Element key={i} item={item} at={resolveAt(item.at, words)} last={item.type === 'step' && items[i + 1]?.type !== 'step'} />
+					<Element key={i} item={item} at={cueFrame(item, scene, first)} last={item.type === 'step' && items[i + 1]?.type !== 'step'} />
 				),
 			)}
 		</div>
@@ -610,8 +623,8 @@ export const Video: React.FC<VideoProps> = (props) => {
 						<Series.Sequence key={i} durationInFrames={frames}>
 							<Background colors={colors(i)} from={whip(i) ? colors(i - 1) : undefined} frames={motion ? frames : 0} />
 							<Header brand={props.brand} flag={props.brandFlag} index={i} total={scenes.length} />
-							<SceneMotion frames={frames} enter={whip(i)} exit={whip(i + 1)} hits={impacts(s)} on={motion}>
-								<SceneBody scene={s} />
+							<SceneMotion frames={frames} enter={whip(i)} exit={whip(i + 1)} hits={impacts(s, i === 0)} on={motion}>
+								<SceneBody scene={s} first={i === 0} />
 								{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
 							</SceneMotion>
 							{s.duration ? <Audio src={staticFile(`audio/s${i + 1}.mp3`)} /> : null}
@@ -622,6 +635,26 @@ export const Video: React.FC<VideoProps> = (props) => {
 			{props.musicTrack ? <Music scenes={scenes} total={total} track={props.musicTrack} /> : null}
 			{props.sfx === false ? null : <SoundEffects events={sfxEvents(scenes, props.motion !== false)} />}
 			<ProgressBar total={total} />
+		</AbsoluteFill>
+	);
+};
+
+// ---------------------------------------------------------------------------
+// Cover (thumbnail): the first scene with every element in place, without captions or progress bar;
+// or the `cover` items of video.json. Its items lose their `at`, so `first` shows them all in place.
+// Rendered as a still by render.mjs --cover.
+// ---------------------------------------------------------------------------
+const unCued = (items: Item[]): Item[] => items.map((it) => ({...it, at: undefined, items: it.items ? unCued(it.items) : undefined}));
+
+export const Cover: React.FC<VideoProps> = (props) => {
+	const first: Scene = props.scenes?.[0] ?? {say: '', items: []};
+	const scene: Scene = {...first, words: [], items: unCued(props.cover?.items ?? first.items ?? [])};
+	const palettes = props.palettes?.length ? props.palettes : PALETTES;
+	return (
+		<AbsoluteFill style={{fontFamily: FONT, background: '#000'}}>
+			<Background colors={props.cover?.palette ?? first.palette ?? palettes[0]} frames={0} />
+			<Header brand={props.brand} flag={props.brandFlag} index={0} total={0} />
+			<SceneBody scene={scene} first bottom={230} />
 		</AbsoluteFill>
 	);
 };

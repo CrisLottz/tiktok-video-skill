@@ -7,8 +7,8 @@
                                               one sample per voice in <project>/voices/, to choose from
   python make.py music                        the music library: moods, how many tracks each has, where it is
   python make.py music add <mood> <file...>   copy tracks into a mood of the library
-  python make.py preview <project>            voice (changed scenes only) + cue check + one still per scene
-  python make.py render <project>             same + full video + a copy for WhatsApp (<= 15.5 MB)
+  python make.py preview <project>            voice (changed scenes only) + cue check + one still per scene + cover
+  python make.py render <project>             same + full video + a copy for WhatsApp (<= 15.5 MB) + cover image
 
 <project> is a folder path, or part of a folder name inside projects_dir.
 Rendering uses 2 threads so the machine stays usable: ~3 min of render per minute of video on a 6-core desktop CPU.
@@ -343,8 +343,9 @@ def preview(proj):
         frames.append(start + max(local, 0))
         names.append(f"s{i}")
     out = proj / "out" / "stills"
-    node_render(proj, "--outdir", out, "--stills", ",".join(map(str, frames)), "--names", ",".join(names))
-    print(f"stills in {out}")
+    node_render(proj, "--outdir", out, "--stills", ",".join(map(str, frames)), "--names", ",".join(names),
+                "--cover", out / "cover.png")
+    print(f"stills in {out} (cover.png = the thumbnail)")
 
 
 def render(proj, crf=20):
@@ -356,8 +357,11 @@ def render(proj, crf=20):
     slug = re.sub(r"^\d{4}-\d{2}-\d{2}_", "", proj.name)
     master = out / f"{slug}.mp4"
     t0 = time.time()
-    node_render(proj, "--video", master, "--concurrency", "2", "--crf", str(crf))
+    cover = out / f"{slug}_cover.png"
+    node_render(proj, "--video", master, "--concurrency", "2", "--crf", str(crf), "--cover", cover)
     print(f"master: {master} ({master.stat().st_size / 2**20:.1f} MB) in {time.time() - t0:.0f}s")
+    cover_jpg = cover.with_suffix(".jpg")  # smaller, accepted by every uploader
+    run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", cover, "-q:v", "3", cover_jpg])
 
     wa = out / f"{slug}_whatsapp.mp4"
     for q in (27, 30, 33, 36):
@@ -368,7 +372,7 @@ def render(proj, crf=20):
         print(f"whatsapp crf {q}: {mb:.1f} MB")
         if mb <= WHATSAPP_MB:
             break
-    print(f"DONE\n  WhatsApp: {wa}\n  Full quality (TikTok/Instagram/YouTube): {master}")
+    print(f"DONE\n  WhatsApp: {wa}\n  Full quality (TikTok/Instagram/YouTube): {master}\n  Cover: {cover_jpg}")
 
 
 def voices(proj, names, text=None, rate="+18%"):

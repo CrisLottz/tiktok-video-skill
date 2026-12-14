@@ -98,6 +98,12 @@ Preferences (`make.py config <key> <value>`):
 | `voices` | Voices offered first | Dalia, Jorge, Álvaro |
 | `music_dir` | The music library, one folder per mood | `<data folder>/music` |
 
+### Thumbnail
+
+Every render also writes `out/<slug>_cover.jpg` (and `.png`): scene 1 fully built, centered, with no captions. Upload it as the cover where the platform lets you (Instagram Reels lets you add a cover from your gallery).
+
+Where there is no upload, the video's first frame does the job. The elements of scene 1 that have no `at` are already in place on frame 0, without animation. That frame is what WhatsApp shows in the chat before the video plays, and what a platform picks when you don't choose a cover.
+
 ### Background music
 
 No tracks ship with the repo: you fill a small local library, one folder per mood (`chill`, `tech`, `emotional`, `upbeat`, `mystery`). The agent picks the mood from the topic; with an empty mood the video renders without music and says so.
@@ -121,7 +127,7 @@ Check each track's license for how you'll use the video.
 - **Voices:** [edge-tts](https://github.com/rany2/edge-tts) uses Microsoft Edge's online read-aloud service. It's free and needs no key, but the narration text is sent to Microsoft, and it isn't an official API. For commercial work, consider a licensed TTS.
 - **Remotion license:** Remotion is free for individuals, non-profits and companies with up to 3 employees. Larger companies need a [Remotion company license](https://www.remotion.dev/license).
 - **Flag emojis** render as letters on Windows, so flags are drawn with CSS (`flag` element).
-- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: thumbnails, live preview and an optional narrator avatar.
+- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: live preview and an optional narrator avatar.
 
 ## En español
 

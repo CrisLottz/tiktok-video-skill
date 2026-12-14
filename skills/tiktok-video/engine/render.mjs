@@ -3,6 +3,7 @@
 //   node render.mjs --props props.json --public <proyecto>/public --outdir <dir> --stills 10,200
 //   node render.mjs --props props.json --public <proyecto>/public --video out.mp4 --concurrency 2 --crf 20
 //   node render.mjs --props props.json --public <proyecto>/public --audio mix.wav     (audio only, to check the mix)
+//   --cover cover.png can be added to any of them: the thumbnail (the Cover still)
 import {bundle} from '@remotion/bundler';
 import {renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import fs from 'node:fs';
@@ -27,6 +28,12 @@ if (args.stills) {
 		await renderStill({serveUrl, composition, frame, output, inputProps});
 		console.log(`still ${output}`);
 	}
+}
+
+if (args.cover) {
+	const cover = await selectComposition({serveUrl, id: 'Cover', inputProps});
+	await renderStill({serveUrl, composition: cover, frame: 0, output: args.cover, inputProps});
+	console.log(`cover ${args.cover}`);
 }
 
 if (args.audio) {

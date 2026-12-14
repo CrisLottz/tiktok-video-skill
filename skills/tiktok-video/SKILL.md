@@ -57,6 +57,7 @@ Set them with `make.py config <key> <value>` when the user states one.
   - Say estimates as estimates («unos ochocientos»).
   - Soften claims you can't prove.
   - Put legal or medical caveats in a final `note`.
+- **Scene 1's first frame is the preview** (WhatsApp shows it in the chat) and the default cover. Put the hook visual there without `at` (a `title` with a `booklet`, `emoji` or `big`); it's on screen from frame 0. The chip and the rest can pop in with the voice.
 - **End with a call to action or a question** for the viewer.
 - **Write the narration the way it should be heard.** Digits are read as numbers; for something that must be read a special way, write it out.
 - **Show the script before generating**, unless the user said to go straight: a table of scene, what the voice says and what appears on screen. Then apply their changes.
@@ -88,13 +89,14 @@ make.py preview <project>
 
 1. Generates the audio, only for scenes whose text, voice or speed changed.
 2. Checks every `at`. If one isn't spoken, it stops and prints that scene's words; fix it and run again.
-3. Writes `<project>/out/stills/sN.png`, each taken just after the scene's last element appears (~1–2 min in total).
+3. Writes `<project>/out/stills/sN.png`, each taken just after the scene's last element appears, plus `cover.png`, the thumbnail (~1–2 min in total).
 
 **Look at every still** before rendering:
 - Nothing overlaps the captions (y ≥ ~1400).
 - No text runs off the screen.
 - No ugly line breaks: use ` ` (non-breaking space) inside `text` for "EE. UU." and similar.
 - Emojis render. **Never use flag emojis** (Windows draws letters); use the `flag` element.
+- The cover reads at a glance: a few big words and one image, nothing cut by a 3:4 crop of the center (profile grids).
 
 ## 5. Render
 
@@ -109,7 +111,8 @@ make.py render <project>          # long-running: run it in the background
   - 39 s demo: ~3 min in total;
   - 2.5 min video: ~7 min of render.
 - Before reporting, extract 1–2 frames from the WhatsApp file with Remotion's ffmpeg (`<data folder>/engine/node_modules/@remotion/compositor-*/ffmpeg -ss 12 -i <mp4> -frames:v 1 x.png`) and look at them.
-- **Report:** the absolute path of the WhatsApp copy, its size and length, and the master's path.
+- Also writes `out/<slug>_cover.png` and `out/<slug>_cover.jpg`, the thumbnail to upload as the cover where the platform allows it.
+- **Report:** the absolute path of the WhatsApp copy, its size and length, the master's path and the cover's path.
 - **Changes later:** edit `video.json` and run `preview`/`render` again. Only the changed scenes get a new voice.
 
 ## Rules
