@@ -86,7 +86,9 @@ You can also drive it yourself:
 python skills/tiktok-video/scripts/make.py new my_topic        # project folder + skeleton video.json
 python skills/tiktok-video/scripts/make.py voices my_topic es-MX-DaliaNeural,es-ES-AlvaroNeural
 python skills/tiktok-video/scripts/make.py preview my_topic    # audio + cue check + one still per scene
-python skills/tiktok-video/scripts/make.py render my_topic     # master + WhatsApp copy
+python skills/tiktok-video/scripts/make.py studio my_topic     # live preview in the browser while you edit
+python skills/tiktok-video/scripts/make.py draft my_topic      # quick half-size video
+python skills/tiktok-video/scripts/make.py render my_topic     # master + WhatsApp copy + cover
 ```
 
 Preferences (`make.py config <key> <value>`):
@@ -97,6 +99,15 @@ Preferences (`make.py config <key> <value>`):
 | `narrator` | Who the narrator is ("Alex's assistant") | neutral narrator |
 | `voices` | Voices offered first | Dalia, Jorge, Álvaro |
 | `music_dir` | The music library, one folder per mood | `<data folder>/music` |
+
+### Preview while you edit
+
+- **`make.py studio my_topic`** opens [Remotion Studio](https://www.remotion.dev/docs/studio), a web app that runs on your computer, in your browser at `http://localhost:3000`.
+  - Play, scrub frame by frame, and look at the video and the cover.
+  - Each time you save `video.json`, only the changed scenes get a new voice, and the preview updates in place.
+  - It also prints an address for a phone or tablet on the same Wi-Fi.
+  - It's not a platform or an upload: nothing leaves your machine except the narration text sent to the TTS service.
+- **`make.py draft my_topic`** renders a half-size video (540×960) in about a third of the time of a full render. Use it to check pacing and sound on the phone you'll watch it on.
 
 ### Thumbnail
 
@@ -127,7 +138,7 @@ Check each track's license for how you'll use the video.
 - **Voices:** [edge-tts](https://github.com/rany2/edge-tts) uses Microsoft Edge's online read-aloud service. It's free and needs no key, but the narration text is sent to Microsoft, and it isn't an official API. For commercial work, consider a licensed TTS.
 - **Remotion license:** Remotion is free for individuals, non-profits and companies with up to 3 employees. Larger companies need a [Remotion company license](https://www.remotion.dev/license).
 - **Flag emojis** render as letters on Windows, so flags are drawn with CSS (`flag` element).
-- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: live preview and an optional narrator avatar.
+- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: an optional narrator avatar.
 
 ## En español
 
