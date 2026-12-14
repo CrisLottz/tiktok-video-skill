@@ -14,7 +14,7 @@ The format:
 - elements that pop in on the exact word that mentions them.
 - motion: a whip with motion blur between scenes, a slow push-in, and a punch when a big number or a stamp lands. Keep it on; use `"transition": "none"` only where a hard cut reads better (e.g. a dramatic reveal).
 - subtle sound effects on every visual beat (pop, tick, thud, whoosh), synthesized locally and mixed far below the voice. Always on; silence one element with `"sfx": "none"` if it feels busy.
-- background music that fits the topic, ducked under the voice and rising a little in pauses and at the end.
+- background music that fits the topic: real recordings (public-domain classical, CC0 lo-fi), ducked under the voice and rising a little in pauses and at the end.
 
 Everything is defined in one `video.json`: no code per video.
 
@@ -41,7 +41,7 @@ Set them with `make.py config <key> <value>` when the user states one.
   - If they want to hear them, write the script first, then run `make.py voices <project> v1,v2,v3`. It reads the first scene in each voice into `<project>/voices/`; give the user the paths.
 - **Speed:** `+18%` by default. Mention it only if the user asks for slower or faster.
 - **Avatar:** never add one on your own. Only when the user explicitly asks for a narrator character or avatar, set `"avatar": true` (see `reference/elements.md`). By default the video has no avatar.
-- **Music:** don't ask. It's on unless the user says no music (`"music": false`). Pick the mood that best fits the topic (see §3) and say which one in the script table.
+- **Music:** don't ask. It's on unless the user says no music (`"music": false`). Pick the mood that best fits the topic (see §3) and say which one, and the track, in the script table. Two collections are used only when the user asks for them: `meme`, for an ironic video that parodies the songs every reel uses, and the user's own collections (e.g. a game soundtrack), by name.
 - **Audience, goal and length:** ask only what the request doesn't already make clear.
 
 ## 2. Write the script (show it before generating)
@@ -71,16 +71,21 @@ Set them with `make.py config <key> <value>` when the user states one.
 - Cue each element (`at`) to a word the voice says in that scene.
 - **Music mood** (`"music": {"mood": "..."}`), chosen from the topic:
 
-  | Mood | Sound | Topics |
+  | Mood | What's in it | Topics |
   |---|---|---|
-  | `chill` | lo-fi / chill hop, warm keys, soft drums | plans, how-tos, personal explainers (default) |
-  | `tech` | minimal electronic / study beats | tech, science, data, tutorials |
-  | `emotional` | soft piano or ambient pads | heartfelt, farewells, health, hard news |
-  | `upbeat` | lo-fi trap / light hip-hop with drive | motivation, goals, money, sport |
-  | `mystery` | dark ambient, cinematic texture | curious facts, history, space, true stories |
+  | `chill` | calm lo-fi beats, Bach's Goldberg Aria, a gentle Chopin waltz | plans, how-tos, personal explainers (default) |
+  | `tech` | lo-fi with a steady pulse, Bach's running counterpoint | tech, science, data, tutorials |
+  | `emotional` | Chopin nocturnes, sad lo-fi | heartfelt, farewells, health, hard news |
+  | `upbeat` | happy lo-fi, the Minute Waltz, Mendelssohn's *Italian* | motivation, goals, money, sport |
+  | `mystery` | Chopin preludes, Borodin's steppes, dark lo-fi | curious facts, history, space, true stories |
 
-  Never use "corporate" stock music: ukulele, claps, "inspiring" build-ups, EDM drops or anything with vocals (it fights the narrator).
-  `make.py music` lists the library. If the chosen mood has no tracks, the render goes on without music and prints a warning: tell the user, and that they can add tracks with `make.py music add <mood> <file>`.
+  - The tracks are real recordings, listed in `music/catalog.json`: public-domain classical (Musopen) and CC0 lo-fi (HoliznaCC0). The first time a video uses one, `make.py` downloads it from the repo's release (2–3 MB); `make.py music fetch` gets them all ahead of time (~85 MB).
+  - The same project always gets the same track of its mood. To choose one, `make.py music <mood>` lists them; set `"track"` to its id or part of its name. Prefer piano or lo-fi under a fast narrator; the orchestral pieces suit slower, more cinematic videos.
+  - **`meme`**, only when the user asks for an ironic or parody video: the songs every reel uses (*Monkeys Spinning Monkeys*, *Sneaky Snitch*, *Investigations*, the elevator music, *In the Hall of the Mountain King*, phonk…). Run `make.py music meme`: each track says which joke it fits; pick it with `"track"`. Here the cliché is the point.
+    Most are by Kevin MacLeod (CC BY 4.0), so the post needs a credit: `render` writes it to `out/<slug>_credits.txt`. Give it to the user to paste in the description.
+  - **The user's own collections** (`make.py music` lists them; `make.py music add <name> <file...> [--copyrighted]` creates one), only when the user names one: `{"mood": "<name>"}`, plus `"track"` for a given song. If it's marked copyrighted, `make.py` warns; tell the user: fine to watch or send privately, but posted it can be muted or claimed and can't be monetized.
+  - Outside `meme`, never use "corporate" stock music: ukulele, claps, "inspiring" build-ups, EDM drops or anything with vocals (it fights the narrator).
+  - If a track can't be downloaded (offline), the next one of the mood is tried. With none, the render goes on without music and prints a warning: tell the user.
 
 ## 4. Preview: voice and one still per scene
 
@@ -122,7 +127,7 @@ make.py render <project>          # long-running: run it in the background
   - 2.5 min video: ~7 min of render.
 - Before reporting, extract 1–2 frames from the WhatsApp file with Remotion's ffmpeg (`<data folder>/engine/node_modules/@remotion/compositor-*/ffmpeg -ss 12 -i <mp4> -frames:v 1 x.png`) and look at them.
 - Also writes `out/<slug>_cover.png` and `out/<slug>_cover.jpg`, the thumbnail to upload as the cover where the platform allows it.
-- **Report:** the absolute path of the WhatsApp copy, its size and length, the master's path and the cover's path.
+- **Report:** the absolute path of the WhatsApp copy, its size and length, the master's path and the cover's path. If the music needs credit, also the path of `out/<slug>_credits.txt` and its text; if it's copyrighted, the warning.
 - **Changes later:** edit `video.json` and run `preview`/`render` again. Only the changed scenes get a new voice.
 
 ## Rules

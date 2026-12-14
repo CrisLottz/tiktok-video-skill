@@ -20,7 +20,7 @@ You ask your agent ("explain our moving plan in a TikTok", "make a 1-minute vide
 - **Visuals synced to the narration:** every element has an `at` word and appears the moment the voice says it. The engine checks that the word is actually spoken before rendering.
 - **One idea per scene**, 6–10 scenes, 45–160 s in total.
 - **Motion and sound:** content whips between scenes with motion blur, scenes slowly push in, and every element lands with a soft synthesized sound (pop, tick, thud, whoosh) mixed well below the voice.
-- **Background music that fits the topic,** ducked under the voice and rising a little in the pauses. You choose the mood (or the agent picks it from the topic); the level is set by measuring the track and the voice.
+- **Background music that fits the topic,** ducked under the voice and rising a little in the pauses. Real recordings, free to use: public-domain classical and CC0 lo-fi, plus a `meme` collection of the songs every reel uses for ironic videos. You choose the mood (or the agent picks it from the topic); the level is set by measuring the track and the voice.
 
 ## How it works
 
@@ -98,7 +98,7 @@ Preferences (`make.py config <key> <value>`):
 | `projects_dir` | Where projects go | `~/Videos/tiktok-video` |
 | `narrator` | Who the narrator is ("Alex's assistant") | neutral narrator |
 | `voices` | Voices offered first | Dalia, Jorge, Álvaro |
-| `music_dir` | The music library, one folder per mood | `<data folder>/music` |
+| `music_dir` | The music library, one folder per mood or collection | `<data folder>/music` |
 
 ### Preview while you edit
 
@@ -125,21 +125,39 @@ Where there is no upload, the video's first frame does the job. The elements of 
 
 ### Background music
 
-No tracks ship with the repo: you fill a small local library, one folder per mood (`chill`, `tech`, `emotional`, `upbeat`, `mystery`). The agent picks the mood from the topic; with an empty mood the video renders without music and says so.
+Real recordings that are free to use, by mood. No AI music, and no corporate stock tracks.
+
+| Mood | What's in it | For |
+|---|---|---|
+| `chill` | calm lo-fi beats, Bach's Goldberg Aria, a gentle Chopin waltz | plans, how-tos (default) |
+| `tech` | lo-fi with a steady pulse, Bach's running counterpoint | tech, science, tutorials |
+| `emotional` | Chopin nocturnes, sad lo-fi | personal, farewells, health |
+| `upbeat` | happy lo-fi, the Minute Waltz, Mendelssohn's *Italian* | motivation, goals, sport |
+| `mystery` | Chopin preludes, Borodin's steppes, dark lo-fi | curious facts, history, space |
+| `meme` | the songs every reel uses: *Monkeys Spinning Monkeys*, *Sneaky Snitch*, *Investigations*, the elevator music, *In the Hall of the Mountain King*, phonk… | ironic or parody videos, only when you ask |
 
 ```
-python skills/tiktok-video/scripts/make.py music                          # moods and track counts
-python skills/tiktok-video/scripts/make.py music add chill ~/Downloads/lofi_track.mp3
+python skills/tiktok-video/scripts/make.py music                 # moods and collections, track counts
+python skills/tiktok-video/scripts/make.py music meme            # the tracks of one, with what each fits
+python skills/tiktok-video/scripts/make.py music fetch           # download the whole catalog now (~85 MB)
+python skills/tiktok-video/scripts/make.py music add chill ~/Downloads/track.mp3
+python skills/tiktok-video/scripts/make.py music add my_game_ost ~/Music/ost/*.mp3 --copyrighted
 ```
 
-What works under a narrator: instrumental, steady, no big melodic hook. Lo-fi and chill hop for most explainers, minimal electronic for tech, soft piano for personal topics. What doesn't: corporate ukulele and claps, "inspiring" build-ups, EDM drops and anything with vocals.
+- **Where the files are:** not in git. They're assets of the repo's [`music-v1` release](https://github.com/CrisLottz/tiktok-video-skill/releases/tag/music-v1), listed in [`music/catalog.json`](skills/tiktok-video/music/catalog.json). `make.py` downloads a track the first time a video uses it (2–3 MB, checked against its SHA-256).
+- **Processing:** each track is trimmed to at most 150 s and loudness-normalized (-18 LUFS, loudness range 7 LU), so a crescendo doesn't drown the narrator. The level under the voice is then set per video.
+- **Choosing a track:** the same project always gets the same track of its mood. Set `"track"` in `video.json` to an id or part of a name to choose one.
+- **Your own tracks:** add them to a mood, or make a collection of your own that's used only when you ask for it by name. Mark it `--copyrighted` (e.g. a game soundtrack you own) and every render warns that the video can be muted or claimed if you post it.
 
-Where to get tracks:
-- royalty-free libraries such as [Pixabay Music](https://pixabay.com/music/);
-- an AI music generator whose plan gives you commercial rights;
-- your own music.
+**Licenses.** The composer being dead isn't enough: a Chopin piece is in the public domain, but each *recording* has its own rights, and a random recording can still get your video claimed. These recordings were released for free use:
 
-Check each track's license for how you'll use the video.
+| Source | Used for | License | Credit needed |
+|---|---|---|---|
+| [Musopen](https://musopen.org) recordings on [Internet Archive](https://archive.org/details/MusopenCollectionAsFlac) | classical | Public Domain Mark 1.0 / CC0 1.0 | no |
+| [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/), *Public Domain Lofi* and phonk | lo-fi, phonk | CC0 1.0 | no |
+| [Kevin MacLeod](https://incompetech.com) | most of `meme` | CC BY 4.0 | **yes** |
+
+With a CC BY track, `render` writes the credit to `out/<slug>_credits.txt`; paste it into the post description. Per-track sources: [`music/CREDITS.md`](skills/tiktok-video/music/CREDITS.md).
 
 ## Good to know
 

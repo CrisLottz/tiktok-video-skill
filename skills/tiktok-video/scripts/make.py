@@ -5,8 +5,11 @@
   python make.py new <slug>                   create <projects_dir>/<date>_<slug>/video.json from a skeleton
   python make.py voices <project> <v1,v2> [--text "..."] [--rate +18%]
                                               one sample per voice in <project>/voices/, to choose from
-  python make.py music                        the music library: moods, how many tracks each has, where it is
-  python make.py music add <mood> <file...>   copy tracks into a mood of the library
+  python make.py music                        the music library: moods and collections, track counts, where it is
+  python make.py music <mood>                 the tracks of a mood or collection, with license and what each fits
+  python make.py music fetch [<mood>...]      download the catalog's tracks ahead of time (otherwise: on first use)
+  python make.py music add <collection> <file...> [--copyrighted]
+                                              copy your own tracks into a mood or a collection of yours
   python make.py preview <project>            voice (changed scenes only) + cue check + one still per scene + cover
   python make.py render <project>             same + full video + a copy for WhatsApp (<= 15.5 MB) + cover image
   python make.py draft <project>              same checks + a quick half-size video (out/<slug>_draft.mp4) to watch anywhere
@@ -43,16 +46,21 @@ DEFAULTS = {
     "projects_dir": str(Path.home() / "Videos" / "tiktok-video"),
     "narrator": "",  # who the narrator is, e.g. "Alex's assistant"; empty = a neutral narrator
     "voices": "",  # comma-separated voices to offer first, e.g. "es-MX-DaliaNeural,es-ES-AlvaroNeural"
-    "music_dir": str(BASE / "music"),  # background music library: one folder per mood
+    "music_dir": str(BASE / "music"),  # background music library: one folder per mood or collection
 }
-# Moods of the music library. The skill picks one from the topic; tracks are never shipped with the repo.
+# Moods of the music library. The skill picks one from the topic. Their tracks come from music/catalog.json:
+# real recordings in the public domain or under a free license, downloaded from the repo's release on first use.
 MOODS = {
-    "chill": "lo-fi / chill hop: warm keys, soft drums, 70-90 BPM. Default: plans, how-tos, personal explainers",
-    "tech": "minimal electronic / study beats: clean synths, steady pulse. Tech, science, data, tutorials",
-    "emotional": "soft piano or ambient pads. Personal, heartfelt, farewells, health",
-    "upbeat": "lo-fi trap / light hip-hop beat with more drive. Motivation, goals, money, sport",
-    "mystery": "dark ambient / cinematic texture, slow. Curious facts, history, space, true stories",
+    "chill": "calm lo-fi beats, Bach's Goldberg Aria, a gentle Chopin waltz. Default: plans, how-tos, explainers",
+    "tech": "lo-fi with a steady pulse, Bach's running counterpoint. Tech, science, data, tutorials",
+    "emotional": "Chopin nocturnes, sad lo-fi. Personal, heartfelt, farewells, health",
+    "upbeat": "happy lo-fi, the Minute Waltz, Mendelssohn's Italian. Motivation, goals, money, sport",
+    "mystery": "Chopin preludes, Borodin's steppes, dark lo-fi. Curious facts, history, space, true stories",
 }
+# Not chosen from the topic: only when the user asks for it.
+MEME = "the songs every reel uses, for ironic or parody videos only. Pick the track that fits the joke"
+CATALOG = SKILL / "music" / "catalog.json"
+COPYRIGHTED = ".copyrighted"  # marker file in a collection of the user's own copyrighted tracks
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac", ".opus"}
 DUCK_DB, GAP_DB = 16, 8  # music level under the voice / in long pauses and the ending, in dB below the voice
 
@@ -146,27 +154,107 @@ def music_dir():
     return Path(load_config()["music_dir"]).expanduser()
 
 
-def music_tracks(mood):
-    d = music_dir() / mood
+def music_tracks(name):
+    d = music_dir() / name
     return sorted(p for p in d.iterdir() if p.suffix.lower() in AUDIO_EXT) if d.is_dir() else []
+
+
+def catalog():
+    return json.loads(CATALOG.read_text(encoding="utf-8"))
+
+
+def collections():
+    """The moods, meme, then the user's own folders in the library (e.g. a game soundtrack)."""
+    root = music_dir()
+    own = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")) if root.is_dir() else []
+    return [*MOODS, "meme", *(n for n in own if n not in MOODS and n != "meme")]
+
+
+def candidates(name):
+    """Tracks of a mood or collection: catalog entries (dicts) first, then the user's own files (Paths)."""
+    cat = [t for t in catalog()["tracks"] if t["mood"] == name]
+    ids = {t["id"] for t in cat}
+    return cat + [p for p in music_tracks(name) if p.stem not in ids]
+
+
+def fetch(t):
+    """Path of a catalog track in the library; downloads it from the repo's release the first time (None if that fails)."""
+    import hashlib
+    import urllib.request
+    path = music_dir() / t["mood"] / f"{t['id']}.m4a"
+    if path.exists():
+        return path
+    url = catalog()["release"] + path.name
+    print(f"downloading {t['id']} ({t['size_kb']} KB) ...")
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r:
+            data = r.read()
+    except OSError as e:
+        print(f"warning: could not download {url}: {e}")
+        return None
+    if hashlib.sha256(data).hexdigest() != t["sha256"]:
+        print(f"warning: {url} does not match the catalog's checksum; skipped")
+        return None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+    return path
+
+
+def track_info(c):
+    """title / artist / license / credit / copyrighted of a candidate, for the log and the credits file."""
+    if isinstance(c, dict):
+        return {k: c.get(k) for k in ("title", "artist", "license", "source", "credit")} | {"copyrighted": False}
+    return {"title": c.stem, "artist": None, "license": "your own track", "source": str(c), "credit": None,
+            "copyrighted": (c.parent / COPYRIGHTED).exists()}
 
 
 def music(args):
     root = music_dir()
     if args[:1] == ["add"] and len(args) >= 3:
-        mood, files = args[1], args[2:]
-        if mood not in MOODS:
-            sys.exit(f"unknown mood '{mood}'; moods: {', '.join(MOODS)}")
-        (root / mood).mkdir(parents=True, exist_ok=True)
+        name, files = args[1], [f for f in args[2:] if f != "--copyrighted"]
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name):
+            sys.exit(f"collection names are lowercase letters, digits, - and _: '{name}'")
+        (root / name).mkdir(parents=True, exist_ok=True)
+        if "--copyrighted" in args:
+            (root / name / COPYRIGHTED).write_text("copyrighted: personal use; may be muted or claimed if posted\n",
+                                                   encoding="utf-8")
         for f in map(Path, files):
             if f.suffix.lower() not in AUDIO_EXT:
                 sys.exit(f"not an audio file: {f}")
-            shutil.copy2(f, root / mood / f.name)
-            print(f"added {f.name} to {mood}")
+            shutil.copy2(f, root / name / f.name)
+            print(f"added {f.name} to {name}")
+        return
+    if args[:1] == ["fetch"]:
+        names = args[1:] or [*MOODS, "meme"]
+        for t in catalog()["tracks"]:
+            if t["mood"] in names and not fetch(t):
+                sys.exit(1)
+        print(f"catalog downloaded to {root}")
+        return
+    if args:
+        name = args[0]
+        if name not in collections():
+            sys.exit(f"unknown mood or collection '{name}'; known: {', '.join(collections())}")
+        for c in candidates(name):
+            i = track_info(c)
+            if isinstance(c, dict):
+                local = "downloaded" if (root / name / f"{c['id']}.m4a").exists() else "on first use"
+                print(f"  {c['id']:32s} {i['title']} - {i['artist']} [{i['license']}, {c['seconds']:.0f}s, {local}]")
+                if c.get("use"):
+                    print(f"  {'':32s} fits: {c['use']}")
+            else:
+                print(f"  {c.name}  [{'copyrighted' if i['copyrighted'] else 'your own track'}]")
         return
     print(f"music library: {root}")
-    for mood, desc in MOODS.items():
-        print(f"  {mood:9s} {len(music_tracks(mood)):2d} tracks   {desc}")
+    for name in collections():
+        cat = [t for t in catalog()["tracks"] if t["mood"] == name]
+        own = len(candidates(name)) - len(cat)
+        desc = MOODS.get(name) or (MEME if name == "meme" else "your own collection"
+                                   + (" (copyrighted)" if (root / name / COPYRIGHTED).exists() else ""))
+        counts = f"{len(cat):2d} catalog" + (f" + {own} yours" if own else "") if cat else f"{own:2d} yours"
+        print(f"  {name:10s} {counts:20s} {desc}")
 
 
 def loudness(path):
@@ -207,7 +295,7 @@ def track_loudness(path):
 def pick_music(proj, props):
     """Resolve video.json's `music` into props["musicTrack"] (or None) and stage the file in public/music."""
     want = props.get("music", {})
-    props["musicTrack"] = None
+    props["musicTrack"] = props["musicInfo"] = None
     dst = proj / "public" / "music"
     shutil.rmtree(dst, ignore_errors=True)
     if want is False:
@@ -218,17 +306,31 @@ def pick_music(proj, props):
         track = track if track.is_absolute() else proj / track
         if not track.exists():
             sys.exit(f"music file not found: {track}")
+        info = track_info(track)
     else:
-        mood = want.get("mood", "chill")
-        if mood not in MOODS:
-            sys.exit(f"unknown music mood '{mood}'; moods: {', '.join(MOODS)}")
-        tracks = music_tracks(mood)
-        if not tracks:
-            print(f"warning: no tracks for mood '{mood}' in {music_dir() / mood}; rendering WITHOUT music. "
-                  f"Add some with `make.py music add {mood} <file>`.")
+        mood, key = want.get("mood"), norm(want.get("track", ""))
+        if mood and mood not in collections():
+            sys.exit(f"unknown music mood or collection '{mood}'; known: {', '.join(collections())}")
+        # a track named without a mood is looked up in the whole library
+        cands = candidates(mood or "chill") if mood or not key else [c for n in collections() for c in candidates(n)]
+        if key:
+            cands = [c for c in cands if key in norm(c["id"] + " " + c["title"] if isinstance(c, dict) else c.stem)]
+            if not cands:
+                sys.exit(f"no track matching '{want['track']}'{f' in {mood}' if mood else ''}; "
+                         f"list them with `make.py music <mood>`")
+        # same project -> same track on every render; different projects spread over the library.
+        # A catalog track is downloaded on first use; if that fails, the next one of the mood is tried.
+        k = sum(map(ord, proj.name)) % len(cands) if cands else 0
+        track = None
+        for c in cands[k:] + cands[:k]:
+            track = fetch(c) if isinstance(c, dict) else c
+            if track:
+                break
+        if not track:
+            print(f"warning: no track available for '{mood or 'chill'}' in {music_dir()}; rendering WITHOUT music.")
             return
-        # same project -> same track on every render; different projects spread over the library
-        track = tracks[sum(map(ord, proj.name)) % len(tracks)]
+        info = track_info(c)
+    props["musicInfo"] = info
     dst.mkdir(parents=True)
     staged = dst / ("track" + track.suffix.lower())
     shutil.copy2(track, staged)
@@ -240,10 +342,17 @@ def pick_music(proj, props):
     gain = lambda below: min(1.0, 10 ** ((voice_db - below + extra - music_db) / 20))  # noqa: E731
     props["musicTrack"] = {"src": f"music/{staged.name}", "frames": int(seconds * FPS),
                            "duck": round(gain(DUCK_DB), 4), "gap": round(gain(GAP_DB), 4)}
-    print(f"music: {track.name} ({seconds:.0f}s, {music_db:.1f} dBFS; voice {voice_db:.1f} dBFS) -> "
-          f"{DUCK_DB} dB under the voice, {GAP_DB} dB in pauses{f', {extra:+g} dB' if extra else ''}")
+    by = f" - {info['artist']}" if info["artist"] else ""
+    print(f"music: {info['title']}{by} [{info['license']}] ({seconds:.0f}s, {music_db:.1f} dBFS; voice {voice_db:.1f} "
+          f"dBFS) -> {DUCK_DB} dB under the voice, {GAP_DB} dB in pauses{f', {extra:+g} dB' if extra else ''}")
     if gain(DUCK_DB) >= 1.0:
         print("warning: the track is too quiet to reach the target level; it plays at full volume.")
+    if info["credit"]:
+        print("credit: this track's license asks for credit; `render` writes it to out/<slug>_credits.txt "
+              "for the post description.")
+    if info["copyrighted"]:
+        print(f"warning: copyrighted track (collection '{track.parent.name}'): fine to watch and send privately; "
+              "posted, it can be muted or claimed, and it can't be monetized.")
 
 
 def ffmpeg():
@@ -396,6 +505,14 @@ def render(proj, crf=20):
         if mb <= WHATSAPP_MB:
             break
     print(f"DONE\n  WhatsApp: {wa}\n  Full quality (TikTok/Instagram/YouTube): {master}\n  Cover: {cover_jpg}")
+    info = props.get("musicInfo") or {}
+    credits = out / f"{slug}_credits.txt"
+    credits.unlink(missing_ok=True)
+    if info.get("credit"):
+        credits.write_text(f"Music: {info['credit']}\n", encoding="utf-8")
+        print(f"  Music credit for the post description: {credits}\n    " + info["credit"].replace("\n", "\n    "))
+    if info.get("copyrighted"):
+        print(f"  Copyrighted music ({info['title']}): don't monetize; platforms may mute or claim it.")
 
 
 def draft(proj):
