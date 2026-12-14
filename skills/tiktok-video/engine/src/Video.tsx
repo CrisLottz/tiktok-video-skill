@@ -80,10 +80,16 @@ const resolveAt = (at: Item['at'], words: Word[]): number => {
 
 // Elements of the first scene that appear at 0 are already on screen in frame 0 (no entrance animation),
 // so the first frame works as the preview WhatsApp shows and as the default cover on platforms.
+// If none does, the first element is put there anyway: frame 0 is never an empty background.
 const SETTLED = -1000;
+const flat = (items: Item[]): Item[] => items.flatMap((it) => (it.type === 'row' ? it.items ?? [] : [it]));
+const forcedFirst = (scene: Scene): Item | undefined => {
+	const items = flat(scene.items ?? []);
+	return items.some((it) => resolveAt(it.at, scene.words ?? []) === 0) ? undefined : items[0];
+};
 const cueFrame = (it: Item, scene: Scene, first: boolean): number => {
 	const f = resolveAt(it.at, scene.words ?? []);
-	return first && f === 0 ? SETTLED : f;
+	return first && (f === 0 || it === forcedFirst(scene)) ? SETTLED : f;
 };
 
 // ---------------------------------------------------------------------------
@@ -492,8 +498,7 @@ const sfxEvents = (scenes: Scene[], motion: boolean): Sfx[] => {
 	let start = 0;
 	scenes.forEach((s, i) => {
 		if (motion && i > 0 && s.transition !== 'none') events.push({frame: Math.max(0, start - EXIT - 2), name: 'whoosh'});
-		const items = (s.items ?? []).flatMap((it) => (it.type === 'row' ? it.items ?? [] : [it]));
-		for (const it of items) {
+		for (const it of flat(s.items ?? [])) {
 			const name = it.sfx ?? SFX_FOR[it.type];
 			const at = cueFrame(it, s, i === 0);
 			if (name && name !== 'none' && at >= 0) events.push({frame: start + at, name});

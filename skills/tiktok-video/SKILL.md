@@ -58,7 +58,7 @@ Set them with `make.py config <key> <value>` when the user states one.
   - Say estimates as estimates («unos ochocientos»).
   - Soften claims you can't prove.
   - Put legal or medical caveats in a final `note`.
-- **Scene 1's first frame is the preview** (WhatsApp shows it in the chat) and the default cover. Put the hook visual there without `at` (a `title` with a `booklet`, `emoji` or `big`); it's on screen from frame 0. The chip and the rest can pop in with the voice.
+- **Always: scene 1's first frame is the preview** (WhatsApp shows it in the chat) and the default cover. Put the hook visual there without `at` (a `title` with a `booklet`, `emoji` or `big`); it's on screen from frame 0. The chip and the rest can pop in with the voice. If you forget, the engine shows scene 1's first element from frame 0 and `make.py` warns: fix the script instead of relying on that.
 - **End with a call to action or a question** for the viewer.
 - **Write the narration the way it should be heard.** Digits are read as numbers; for something that must be read a special way, write it out.
 - **Show the script before generating**, unless the user said to go straight: a table of scene, what the voice says and what appears on screen. Then apply their changes.
