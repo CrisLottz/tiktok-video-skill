@@ -69,6 +69,7 @@ Set them with `make.py config <key> <value>` when the user states one.
 - Fill it in following `reference/elements.md`: format, the `at` rules and every element type.
 - Start from `examples/demo_passwords_es.json` (Spanish) or `examples/demo_passwords_en.json` (English).
 - Cue each element (`at`) to a word the voice says in that scene.
+- **Scene effects (`fx`)**, only when the video should make the viewer feel something rather than read it (an experience, a symptom, a place): full-frame shaders and overlays such as closed-eye geometry, a dissolving figure, a red panic tunnel, darkness, a light switching on, an audible heartbeat with a `pulse` monitor. See "Scene effects" in `reference/elements.md`. Keep text short over them and check the stills.
 - **Music mood** (`"music": {"mood": "..."}`), chosen from the topic:
 
   | Mood | What's in it | Topics |
@@ -120,8 +121,9 @@ make.py render <project>          # long-running: run it in the background
 ```
 
 - Writes `out/<slug>.mp4`, the full-quality master (CRF 20, for TikTok/Instagram/YouTube), and `out/<slug>_whatsapp.mp4`.
-- The WhatsApp copy is ≤ 15.5 MB: it retries with CRF 27 → 30 → 33 → 36 until it fits.
+- The WhatsApp copy is ≤ 15.5 MB: it tries CRF 27 → 30 at full size, then 720p at CRF 28 → 31 → 34 (long videos or grainy scene effects), until it fits.
 - **CPU:** 2 render threads and 2 ffmpeg threads, so the machine stays usable.
+- **GPU:** scene effects are WebGL shaders drawn on the GPU (ANGLE). On a machine without a usable GPU, set `TIKTOK_VIDEO_GL=swangle` (software).
 - **Speed** on a 6-core desktop CPU:
   - 39 s demo: ~3 min in total;
   - 2.5 min video: ~7 min of render.
@@ -135,5 +137,5 @@ make.py render <project>          # long-running: run it in the background
 - **Privacy:** edge-tts sends the narration text to Microsoft's speech service (free, no key). Say so once when the content is personal.
 - **No git:** projects, audio and videos stay in `projects_dir` and never go into a repo.
 - **Engine changes:**
-  - Add new elements to `engine/src/Video.tsx` and to `reference/elements.md`.
+  - Add new elements to `engine/src/Video.tsx` and to `reference/elements.md`; scene effects and their elements live in `engine/src/fx.tsx`.
   - `PAD`/`TAIL` exist in both `Video.tsx` and `make.py`: change them together.

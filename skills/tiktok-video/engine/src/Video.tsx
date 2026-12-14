@@ -1,7 +1,7 @@
 // Engine for the vertical TikTok-style video. Everything comes from the props (video.json + voice timings):
 // each scene has its audio, its on-screen elements and word-by-word captions.
 // To add an element type: a component here, a case in <Element> and an entry in reference/elements.md.
-import React, {useMemo} from 'react';
+import React, {useContext, useMemo} from 'react';
 import {
 	AbsoluteFill,
 	Audio,
@@ -15,6 +15,7 @@ import {
 	useVideoConfig,
 } from 'remotion';
 import {useAudioData, visualizeAudio} from '@remotion/media-utils';
+import {Clock, Fx, FxLayer, Pulse, SceneCtx, SceneInfo, fxMotion, heartSounds} from './fx';
 
 // ---------------------------------------------------------------------------
 // Types and timing (PAD and TAIL are copied in scripts/make.py: change both)
@@ -34,6 +35,7 @@ export type Scene = {
 	words?: Word[];
 	audioRev?: number; // changes when the scene's voice file is regenerated (make.py)
 	avatar?: boolean; // false hides the avatar in this scene
+	fx?: Fx[]; // full-frame effects: shaders, darkness, flash, heartbeat, hop (see fx.tsx)
 };
 export type VideoProps = {
 	brand?: string;
@@ -170,7 +172,7 @@ const FlagView: React.FC<{flag: Flag; w?: number}> = ({flag, w}) => {
 	);
 };
 
-const CENTERED = new Set(['title', 'chip', 'stamp', 'big', 'note', 'flag', 'emoji', 'booklet', 'image']);
+const CENTERED = new Set(['title', 'chip', 'stamp', 'big', 'note', 'flag', 'emoji', 'booklet', 'image', 'pulse', 'clock']);
 
 const Element: React.FC<{item: Item; at: number; last: boolean; inRow?: boolean}> = ({item, at, last, inRow}) => {
 	const frame = useCurrentFrame();
@@ -309,6 +311,18 @@ const Element: React.FC<{item: Item; at: number; last: boolean; inRow?: boolean}
 					{item.text}
 				</Pop>
 			);
+		case 'pulse':
+			return (
+				<Pop at={at} style={{...center, margin: '16px 0'}}>
+					<Pulse item={item} at={at} />
+				</Pop>
+			);
+		case 'clock':
+			return (
+				<Pop at={at} style={{...center, margin: '14px 0'}}>
+					<Clock item={item} at={at} />
+				</Pop>
+			);
 		case 'spacer':
 			return <div style={{height: item.h ?? 40}} />;
 		default:
@@ -439,7 +453,9 @@ const SceneMotion: React.FC<{
 	children: React.ReactNode;
 }> = ({frames, enter, exit, hits, on, children}) => {
 	const frame = useCurrentFrame();
-	if (!on) return <AbsoluteFill>{children}</AbsoluteFill>;
+	const extra = fxMotion(useContext(SceneCtx), frame);
+	const fxT = `translate(${extra.dx}px, ${extra.dy}px) rotate(${extra.rot}deg) scale(${1 + extra.scale})`;
+	if (!on) return <AbsoluteFill style={{transform: fxT}}>{children}</AbsoluteFill>;
 	let x = 0;
 	let y = 0;
 	let blur = 0;
@@ -464,7 +480,7 @@ const SceneMotion: React.FC<{
 		}
 	}
 	return (
-		<AbsoluteFill style={{transform: `translate(${x}px, ${y}px) scale(${scale})`, filter: blur > 0.2 ? `blur(${blur}px)` : undefined}}>
+		<AbsoluteFill style={{transform: `translate(${x}px, ${y}px) scale(${scale}) ${fxT}`, filter: blur > 0.2 ? `blur(${blur}px)` : undefined}}>
 			{children}
 		</AbsoluteFill>
 	);
@@ -488,10 +504,10 @@ const SFX_FOR: Record<string, string> = {
 	big: 'tick',
 	stamp: 'thud',
 };
-const SFX_GAIN: Record<string, number> = {pop: 0.2, tick: 0.16, thud: 0.3, whoosh: 0.2};
+const SFX_GAIN: Record<string, number> = {pop: 0.2, tick: 0.16, thud: 0.3, whoosh: 0.2, heart: 0.5};
 const SFX_GAP = 4; // frames (~130 ms): never two effects closer than this
 const WHOOSH_GAP = 10; // nothing else right around a scene change
-type Sfx = {frame: number; name: string};
+type Sfx = {frame: number; name: string; gain?: number};
 
 const sfxEvents = (scenes: Scene[], motion: boolean): Sfx[] => {
 	const events: Sfx[] = [];
@@ -513,16 +529,23 @@ const sfxEvents = (scenes: Scene[], motion: boolean): Sfx[] => {
 		if (!kept.some((k) => Math.abs(k.frame - e.frame) < gap(k))) kept.push(e);
 	}
 	let pops = 0;
-	return kept
-		.sort((a, b) => a.frame - b.frame)
-		.map((e) => (e.name === 'pop' ? {...e, name: `pop${(pops++ % 3) + 1}`} : e)); // vary the pop
+	const out = kept.sort((a, b) => a.frame - b.frame).map((e) => (e.name === 'pop' ? {...e, name: `pop${(pops++ % 3) + 1}`} : e)); // vary the pop
+	// Heartbeats keep their rhythm: they are never dropped for being close to another sound.
+	start = 0;
+	scenes.forEach((s, i) => {
+		const frames = sceneFrames(s.duration ?? 3, i === scenes.length - 1);
+		const info: SceneInfo = {fx: s.fx ?? [], resolve: (at) => resolveAt(at, s.words ?? []), frames, offset: start, first: i === 0};
+		for (const h of heartSounds(info)) if (h.frame < frames) out.push({frame: start + h.frame, name: 'heart', gain: h.gain});
+		start += frames;
+	});
+	return out;
 };
 
 const SoundEffects: React.FC<{events: Sfx[]}> = ({events}) => (
 	<>
 		{events.map((e, k) => (
 			<Sequence key={k} from={e.frame} durationInFrames={20}>
-				<Audio src={staticFile(`sfx/${e.name}.wav`)} volume={SFX_GAIN[e.name.replace(/\d$/, '')] ?? 0.2} />
+				<Audio src={staticFile(`sfx/${e.name}.wav`)} volume={(SFX_GAIN[e.name.replace(/\d$/, '')] ?? 0.2) * (e.gain ?? 1)} />
 			</Sequence>
 		))}
 	</>
@@ -698,14 +721,19 @@ export const Video: React.FC<VideoProps> = (props) => {
 					const whip = (k: number) => motion && k > 0 && k < scenes.length && scenes[k].transition !== 'none';
 					const colors = (k: number) => scenes[k].palette ?? palettes[k % palettes.length];
 					const voiceSrc = (k: number) => staticFile(`audio/s${k + 1}.mp3`) + (props.live && scenes[k].audioRev ? `?v=${scenes[k].audioRev}` : '');
+					const info: SceneInfo = {fx: s.fx ?? [], resolve: (at) => resolveAt(at, s.words ?? []), frames, offset: starts[i], first: i === 0};
 					return (
 						<Series.Sequence key={i} durationInFrames={frames}>
-							<Background colors={colors(i)} from={whip(i) ? colors(i - 1) : undefined} frames={motion ? frames : 0} />
-							<Header brand={props.brand} flag={props.brandFlag} index={i} total={scenes.length} />
-							<SceneMotion frames={frames} enter={whip(i)} exit={whip(i + 1)} hits={impacts(s, i === 0)} on={motion}>
-								<SceneBody scene={s} first={i === 0} />
-								{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
-							</SceneMotion>
+							<SceneCtx.Provider value={info}>
+								<Background colors={colors(i)} from={whip(i) ? colors(i - 1) : undefined} frames={motion ? frames : 0} />
+								<FxLayer layer="back" />
+								<Header brand={props.brand} flag={props.brandFlag} index={i} total={scenes.length} />
+								<SceneMotion frames={frames} enter={whip(i)} exit={whip(i + 1)} hits={impacts(s, i === 0)} on={motion}>
+									<SceneBody scene={s} first={i === 0} />
+									<FxLayer layer="front" />
+									{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
+								</SceneMotion>
+							</SceneCtx.Provider>
 							{s.duration ? <Audio src={voiceSrc(i)} /> : null}
 							{props.avatar && s.avatar !== false && s.duration ? <Avatar src={voiceSrc(i)} words={s.words ?? []} color={avatarColor} offset={starts[i]} /> : null}
 						</Series.Sequence>
@@ -730,11 +758,17 @@ export const Cover: React.FC<VideoProps> = (props) => {
 	const first: Scene = props.scenes?.[0] ?? {say: '', items: []};
 	const scene: Scene = {...first, words: [], items: unCued(props.cover?.items ?? first.items ?? [])};
 	const palettes = props.palettes?.length ? props.palettes : PALETTES;
+	// the cover keeps scene 1's lasting effects (shaders, darkness), without the timed ones
+	const fx = (first.fx ?? []).filter((f) => ['kluver', 'dissolve', 'panic', 'snow', 'dark'].includes(f.type));
+	const info: SceneInfo = {fx, resolve: () => 0, frames: 300, offset: 0, first: true};
 	return (
 		<AbsoluteFill style={{fontFamily: FONT, background: '#000'}}>
-			<Background colors={props.cover?.palette ?? first.palette ?? palettes[0]} frames={0} />
-			<Header brand={props.brand} flag={props.brandFlag} index={0} total={0} />
-			<SceneBody scene={scene} first bottom={230} />
+			<SceneCtx.Provider value={info}>
+				<Background colors={props.cover?.palette ?? first.palette ?? palettes[0]} frames={0} />
+				<FxLayer layer="back" cover />
+				<Header brand={props.brand} flag={props.brandFlag} index={0} total={0} />
+				<SceneBody scene={scene} first bottom={230} />
+			</SceneCtx.Provider>
 		</AbsoluteFill>
 	);
 };

@@ -16,8 +16,11 @@ const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
 
 const inputProps = JSON.parse(fs.readFileSync(args.props, 'utf8'));
+// WebGL for the shader effects: the GPU through ANGLE by default; --gl swangle forces software rendering
+// (slower, for machines without a usable GPU).
+const chromiumOptions = {gl: args.gl ?? process.env.TIKTOK_VIDEO_GL ?? 'angle'};
 const serveUrl = await bundle({entryPoint: path.join(here, 'src', 'index.ts'), publicDir: args.public});
-const composition = await selectComposition({serveUrl, id: 'TikTok', inputProps});
+const composition = await selectComposition({serveUrl, id: 'TikTok', inputProps, chromiumOptions});
 console.log(`composition: ${composition.durationInFrames} frames (${(composition.durationInFrames / composition.fps).toFixed(1)} s)`);
 
 if (args.stills) {
@@ -26,19 +29,19 @@ if (args.stills) {
 	const frames = args.stills.split(',').map(Number);
 	for (const [i, frame] of frames.entries()) {
 		const output = path.join(args.outdir, `${names[i] || 'f' + frame}.png`);
-		await renderStill({serveUrl, composition, frame, output, inputProps});
+		await renderStill({serveUrl, composition, frame, output, inputProps, chromiumOptions});
 		console.log(`still ${output}`);
 	}
 }
 
 if (args.cover) {
-	const cover = await selectComposition({serveUrl, id: 'Cover', inputProps});
-	await renderStill({serveUrl, composition: cover, frame: 0, output: args.cover, inputProps});
+	const cover = await selectComposition({serveUrl, id: 'Cover', inputProps, chromiumOptions});
+	await renderStill({serveUrl, composition: cover, frame: 0, output: args.cover, inputProps, chromiumOptions});
 	console.log(`cover ${args.cover}`);
 }
 
 if (args.audio) {
-	await renderMedia({serveUrl, composition, codec: 'wav', outputLocation: args.audio, inputProps, concurrency: 2});
+	await renderMedia({serveUrl, composition, codec: 'wav', outputLocation: args.audio, inputProps, concurrency: 2, chromiumOptions});
 	console.log(`audio ${args.audio}`);
 }
 
@@ -50,6 +53,7 @@ if (args.video) {
 		codec: 'h264',
 		outputLocation: args.video,
 		inputProps,
+		chromiumOptions,
 		concurrency: Number(args.concurrency ?? 2),
 		crf: Number(args.crf ?? 20),
 		scale: Number(args.scale ?? 1), // 0.5 = draft at 540x960
