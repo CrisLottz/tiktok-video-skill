@@ -98,6 +98,15 @@ make.py preview <project>
 - Emojis render. **Never use flag emojis** (Windows draws letters); use the `flag` element.
 - The cover reads at a glance: a few big words and one image, nothing cut by a 3:4 crop of the center (profile grids).
 
+### Live preview and drafts (when the user wants to tweak)
+
+- `make.py studio <project>`: long-running, so run it in the background.
+  - Opens Remotion Studio, a local web app on this computer (`http://localhost:3000`): play, pause, scrub frame by frame, and see both compositions (the video and `Cover`).
+  - Every save of `video.json` regenerates the voice of the changed scenes and updates the preview; no reload needed.
+  - It also prints a `http://<LAN IP>:3000` address for a phone on the same Wi-Fi. Windows may ask to allow Node.js through the firewall.
+  - Give the user both URLs. Stop it when they're done.
+- `make.py draft <project>`: a half-size video (540×960, `out/<slug>_draft.mp4`) in about a third of the render time. It's the way to check pacing and sound on a phone, e.g. by sending it to yourself.
+
 ## 5. Render
 
 ```

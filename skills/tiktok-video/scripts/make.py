@@ -9,6 +9,10 @@
   python make.py music add <mood> <file...>   copy tracks into a mood of the library
   python make.py preview <project>            voice (changed scenes only) + cue check + one still per scene + cover
   python make.py render <project>             same + full video + a copy for WhatsApp (<= 15.5 MB) + cover image
+  python make.py draft <project>              same checks + a quick half-size video (out/<slug>_draft.mp4) to watch anywhere
+  python make.py studio <project> [--port 3000] [--no-open]
+                                              live preview in the browser (Remotion Studio); saving video.json
+                                              regenerates the changed voices and updates the preview
 
 <project> is a folder path, or part of a folder name inside projects_dir.
 Rendering uses 2 threads so the machine stays usable: ~3 min of render per minute of video on a 6-core desktop CPU.
@@ -278,12 +282,24 @@ def new(slug):
     print(d)
 
 
-def tts(proj):
+def tts(proj, live=False):
     """Voice (changed scenes only), then the music choice; writes and returns props.json."""
     run([VENV_PY, SKILL / "scripts" / "tts.py", "scenes", proj])
     props = json.loads((proj / "props.json").read_text(encoding="utf-8"))
     pick_music(proj, props)
-    (proj / "props.json").write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
+    for i, s in enumerate(props["scenes"], 1):
+        mp3 = proj / "public" / "audio" / f"s{i}.mp3"
+        s["audioRev"] = int(mp3.stat().st_mtime) if mp3.exists() else 0
+    props["live"] = live
+    # Studio watches props.json: write a temp file and swap it in, so it never reads half a file.
+    tmp = proj / "props.json.tmp"
+    tmp.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
+    for _ in range(20):
+        try:
+            os.replace(tmp, proj / "props.json")
+            break
+        except PermissionError:  # Windows: the watcher is reading it right now
+            time.sleep(0.05)
     return props
 
 
@@ -296,7 +312,7 @@ def scene_frames(duration, last):
     return math.ceil((duration + (TAIL if last else PAD)) * FPS)
 
 
-def check(props):
+def check(props, fatal=True):
     """Check that every text `at` is spoken in its scene; return each scene's frame range and cue frames."""
     errors, ranges, acc = [], [], 0
     n = len(props["scenes"])
@@ -324,7 +340,10 @@ def check(props):
         print("warning: longer than ~2:50; attention drops on short-video platforms, consider trimming.")
     if errors:
         print("\n".join(errors))
-        sys.exit("Fix the `at` values above (they must be words the voice says in that scene).")
+        msg = "Fix the `at` values above (they must be words the voice says in that scene)."
+        if fatal:
+            sys.exit(msg)
+        print(msg)
     return ranges
 
 
@@ -375,6 +394,64 @@ def render(proj, crf=20):
     print(f"DONE\n  WhatsApp: {wa}\n  Full quality (TikTok/Instagram/YouTube): {master}\n  Cover: {cover_jpg}")
 
 
+def draft(proj):
+    """Half-size quick render to check pacing and sound on any device (no WhatsApp pass)."""
+    setup()
+    check(tts(proj))
+    out = proj / "out"
+    out.mkdir(exist_ok=True)
+    slug = re.sub(r"^\d{4}-\d{2}-\d{2}_", "", proj.name)
+    video = out / f"{slug}_draft.mp4"
+    t0 = time.time()
+    node_render(proj, "--video", video, "--concurrency", "2", "--crf", "30", "--scale", "0.5")
+    print(f"DONE\n  Draft (540x960): {video} ({video.stat().st_size / 2**20:.1f} MB) in {time.time() - t0:.0f}s")
+
+
+def lan_ip():
+    """This machine's address on the local network (no packet is sent)."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
+def studio(proj, port=3000, open_browser=True):
+    """Remotion Studio on this video, kept in sync with video.json until Ctrl+C."""
+    setup()
+    check(tts(proj, live=True), fatal=False)
+    stage(proj)
+    spec = proj / "video.json"
+    cli = ENGINE / "node_modules" / "@remotion" / "cli" / "remotion-cli.js"
+    proc = subprocess.Popen(["node", str(cli), "studio", "src/index.ts", f"--props={proj / 'props.json'}",
+                             f"--public-dir={proj / 'public'}", f"--port={port}",
+                             *([] if open_browser else ["--no-open"])], cwd=ENGINE)
+    ip = lan_ip()
+    print(f"\nStudio: http://localhost:{port}  (opens in your browser; play, scrub, check each frame)")
+    if ip:
+        print(f"Phone on the same Wi-Fi: http://{ip}:{port}  (Windows may ask to allow Node.js through the firewall)")
+    print(f"Edit and save {spec}: changed voices are regenerated and the preview updates. Ctrl+C to stop.\n")
+    last = spec.stat().st_mtime
+    try:
+        while proc.poll() is None:
+            time.sleep(1)
+            m = spec.stat().st_mtime
+            if m == last:
+                continue
+            last = m
+            try:
+                check(tts(proj, live=True), fatal=False)
+                print("preview updated")
+            except (subprocess.CalledProcessError, json.JSONDecodeError, SystemExit, KeyError) as e:
+                print(f"not updated: {e}")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        proc.terminate()
+
+
 def voices(proj, names, text=None, rate="+18%"):
     setup()
     if not text:
@@ -405,6 +482,10 @@ def main():
         preview(project_dir(a[1]))
     elif cmd == "render":
         render(project_dir(a[1]), int(opt("--crf", 20)))
+    elif cmd == "draft":
+        draft(project_dir(a[1]))
+    elif cmd == "studio":
+        studio(project_dir(a[1]), int(opt("--port", 3000)), "--no-open" not in a)
     else:
         sys.exit(__doc__)
 

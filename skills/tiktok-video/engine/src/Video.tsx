@@ -31,6 +31,7 @@ export type Scene = {
 	transition?: 'whip' | 'none';
 	duration?: number;
 	words?: Word[];
+	audioRev?: number; // changes when the scene's voice file is regenerated (make.py)
 };
 export type VideoProps = {
 	brand?: string;
@@ -42,6 +43,7 @@ export type VideoProps = {
 	sfx?: boolean;
 	musicTrack?: MusicTrack | null; // filled by make.py from video.json's `music`
 	cover?: {items?: Item[]; palette?: string[]}; // custom thumbnail; default: scene 1 fully built
+	live?: boolean; // set by `make.py studio`: re-generated voice files get a new URL, so the browser doesn't play a cached one
 	scenes: Scene[];
 };
 // gains are linear volumes computed by make.py from the measured loudness of the track and the voice
@@ -627,7 +629,7 @@ export const Video: React.FC<VideoProps> = (props) => {
 								<SceneBody scene={s} first={i === 0} />
 								{props.captions === false ? null : <Captions words={s.words ?? []} display={display} />}
 							</SceneMotion>
-							{s.duration ? <Audio src={staticFile(`audio/s${i + 1}.mp3`)} /> : null}
+							{s.duration ? <Audio src={staticFile(`audio/s${i + 1}.mp3`) + (props.live && s.audioRev ? `?v=${s.audioRev}` : '')} /> : null}
 						</Series.Sequence>
 					);
 				})}

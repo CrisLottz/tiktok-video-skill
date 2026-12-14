@@ -4,6 +4,7 @@
 //   node render.mjs --props props.json --public <proyecto>/public --video out.mp4 --concurrency 2 --crf 20
 //   node render.mjs --props props.json --public <proyecto>/public --audio mix.wav     (audio only, to check the mix)
 //   --cover cover.png can be added to any of them: the thumbnail (the Cover still)
+//   --scale 0.5 renders the video at half size (draft)
 import {bundle} from '@remotion/bundler';
 import {renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import fs from 'node:fs';
@@ -51,6 +52,7 @@ if (args.video) {
 		inputProps,
 		concurrency: Number(args.concurrency ?? 2),
 		crf: Number(args.crf ?? 20),
+		scale: Number(args.scale ?? 1), // 0.5 = draft at 540x960
 		onProgress: ({progress}) => {
 			const step = Math.floor(progress * 10);
 			if (step !== last) {
