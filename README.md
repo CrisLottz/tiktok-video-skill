@@ -19,6 +19,8 @@ You ask your agent ("explain our moving plan in a TikTok", "make a 1-minute vide
 - **Captions in chunks of up to 4 words**, breaking at punctuation, with the spoken word highlighted. Many people watch on mute.
 - **Visuals synced to the narration:** every element has an `at` word and appears the moment the voice says it. The engine checks that the word is actually spoken before rendering.
 - **One idea per scene**, 6–10 scenes, 45–160 s in total.
+- **Motion and sound:** content whips between scenes with motion blur, scenes slowly push in, and every element lands with a soft synthesized sound (pop, tick, thud, whoosh) mixed well below the voice.
+- **Background music that fits the topic,** ducked under the voice and rising a little in the pauses. You choose the mood (or the agent picks it from the topic); the level is set by measuring the track and the voice.
 
 ## How it works
 
@@ -94,13 +96,32 @@ Preferences (`make.py config <key> <value>`):
 | `projects_dir` | Where projects go | `~/Videos/tiktok-video` |
 | `narrator` | Who the narrator is ("Alex's assistant") | neutral narrator |
 | `voices` | Voices offered first | Dalia, Jorge, Álvaro |
+| `music_dir` | The music library, one folder per mood | `<data folder>/music` |
+
+### Background music
+
+No tracks ship with the repo: you fill a small local library, one folder per mood (`chill`, `tech`, `emotional`, `upbeat`, `mystery`). The agent picks the mood from the topic; with an empty mood the video renders without music and says so.
+
+```
+python skills/tiktok-video/scripts/make.py music                          # moods and track counts
+python skills/tiktok-video/scripts/make.py music add chill ~/Downloads/lofi_track.mp3
+```
+
+What works under a narrator: instrumental, steady, no big melodic hook. Lo-fi and chill hop for most explainers, minimal electronic for tech, soft piano for personal topics. What doesn't: corporate ukulele and claps, "inspiring" build-ups, EDM drops and anything with vocals.
+
+Where to get tracks:
+- royalty-free libraries such as [Pixabay Music](https://pixabay.com/music/);
+- an AI music generator whose plan gives you commercial rights;
+- your own music.
+
+Check each track's license for how you'll use the video.
 
 ## Good to know
 
 - **Voices:** [edge-tts](https://github.com/rany2/edge-tts) uses Microsoft Edge's online read-aloud service. It's free and needs no key, but the narration text is sent to Microsoft, and it isn't an official API. For commercial work, consider a licensed TTS.
 - **Remotion license:** Remotion is free for individuals, non-profits and companies with up to 3 employees. Larger companies need a [Remotion company license](https://www.remotion.dev/license).
 - **Flag emojis** render as letters on Windows, so flags are drawn with CSS (`flag` element).
-- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: background music, subtle sound effects, transitions, thumbnails, live preview and an optional narrator avatar.
+- **Roadmap:** see the [issues](https://github.com/CrisLottz/tiktok-video-skill/issues). Coming next: thumbnails, live preview and an optional narrator avatar.
 
 ## En español
 

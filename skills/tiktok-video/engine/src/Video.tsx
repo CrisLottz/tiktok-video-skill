@@ -1,7 +1,7 @@
 // Engine for the vertical TikTok-style video. Everything comes from the props (video.json + voice timings):
 // each scene has its audio, its on-screen elements and word-by-word captions.
 // To add an element type: a component here, a case in <Element> and an entry in reference/elements.md.
-import React from 'react';
+import React, {useMemo} from 'react';
 import {
 	AbsoluteFill,
 	Audio,
@@ -40,8 +40,11 @@ export type VideoProps = {
 	captions?: boolean;
 	motion?: boolean;
 	sfx?: boolean;
+	musicTrack?: MusicTrack | null; // filled by make.py from video.json's `music`
 	scenes: Scene[];
 };
+// gains are linear volumes computed by make.py from the measured loudness of the track and the voice
+type MusicTrack = {src: string; frames: number; duck: number; gap: number};
 type Flag = {stripes: string[]; weights?: number[]; vertical?: boolean; size?: number};
 
 export const sceneFrames = (duration: number, last: boolean) => Math.ceil((duration + (last ? TAIL : PAD)) * FPS);
@@ -503,6 +506,70 @@ const SoundEffects: React.FC<{events: Sfx[]}> = ({events}) => (
 );
 
 // ---------------------------------------------------------------------------
+// Background music with ducking: quiet under the voice, a bit louder in long pauses and at the end
+// ---------------------------------------------------------------------------
+const MUSIC_FADE_IN = 15; // frames
+const MUSIC_FADE_OUT = 45;
+const MUSIC_XFADE = 30; // crossfade when a short track has to loop
+const VOICE_HOLD = Math.round(0.6 * FPS); // pauses shorter than this keep the music ducked
+const DUCK_LEAD = 3; // start ducking a little before the first word
+
+const musicEnvelope = (scenes: Scene[], total: number, track: MusicTrack): number[] => {
+	const voiced = new Array<boolean>(total).fill(false);
+	let start = 0;
+	scenes.forEach((s, i) => {
+		const ws = s.words ?? [];
+		let k = 0;
+		while (k < ws.length) {
+			// merge words separated by short pauses into one voiced stretch
+			let end = ws[k].end;
+			let j = k + 1;
+			while (j < ws.length && (ws[j].start - end) * FPS < VOICE_HOLD) end = Math.max(end, ws[j++].end);
+			const a = Math.max(0, start + Math.floor(ws[k].start * FPS) - DUCK_LEAD);
+			const b = Math.min(total, start + Math.ceil(end * FPS) + 2);
+			for (let f = a; f < b; f++) voiced[f] = true;
+			k = j;
+		}
+		start += sceneFrames(s.duration ?? 3, i === scenes.length - 1);
+	});
+	// one-pole smoothing: duck fast (about 3 frames), come back up slowly (about 12 frames)
+	const env: number[] = [];
+	let g = voiced[0] ? track.duck : track.gap;
+	for (let f = 0; f < total; f++) {
+		const target = voiced[f] ? track.duck : track.gap;
+		g += (target - g) * (target < g ? 0.35 : 0.08);
+		const fade = Math.min(1, f / MUSIC_FADE_IN, (total - 1 - f) / MUSIC_FADE_OUT);
+		env.push(Math.max(0, Math.min(1, g * fade)));
+	}
+	return env;
+};
+
+const Music: React.FC<{scenes: Scene[]; total: number; track: MusicTrack}> = ({scenes, total, track}) => {
+	const env = useMemo(() => musicEnvelope(scenes, total, track), [scenes, total, track]);
+	const xf = track.frames > 3 * MUSIC_XFADE ? MUSIC_XFADE : 0;
+	const step = track.frames - xf;
+	const reps = Math.max(1, Math.ceil((total - xf) / step));
+	return (
+		<>
+			{Array.from({length: reps}, (_, k) => (
+				<Sequence key={k} from={k * step} durationInFrames={track.frames}>
+					<Audio
+						src={staticFile(track.src)}
+						volume={(f) => {
+							const at = k * step + f;
+							if (at >= total) return 0;
+							const inX = k > 0 && xf ? Math.min(1, f / xf) : 1;
+							const outX = k < reps - 1 && xf ? Math.min(1, (track.frames - 1 - f) / xf) : 1;
+							return env[at] * inX * outX;
+						}}
+					/>
+				</Sequence>
+			))}
+		</>
+	);
+};
+
+// ---------------------------------------------------------------------------
 // Scene and video
 // ---------------------------------------------------------------------------
 const SceneBody: React.FC<{scene: Scene}> = ({scene}) => {
@@ -552,6 +619,7 @@ export const Video: React.FC<VideoProps> = (props) => {
 					);
 				})}
 			</Series>
+			{props.musicTrack ? <Music scenes={scenes} total={total} track={props.musicTrack} /> : null}
 			{props.sfx === false ? null : <SoundEffects events={sfxEvents(scenes, props.motion !== false)} />}
 			<ProgressBar total={total} />
 		</AbsoluteFill>

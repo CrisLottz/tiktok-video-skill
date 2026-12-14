@@ -5,6 +5,8 @@
   python make.py new <slug>                   create <projects_dir>/<date>_<slug>/video.json from a skeleton
   python make.py voices <project> <v1,v2> [--text "..."] [--rate +18%]
                                               one sample per voice in <project>/voices/, to choose from
+  python make.py music                        the music library: moods, how many tracks each has, where it is
+  python make.py music add <mood> <file...>   copy tracks into a mood of the library
   python make.py preview <project>            voice (changed scenes only) + cue check + one still per scene
   python make.py render <project>             same + full video + a copy for WhatsApp (<= 15.5 MB)
 
@@ -37,7 +39,18 @@ DEFAULTS = {
     "projects_dir": str(Path.home() / "Videos" / "tiktok-video"),
     "narrator": "",  # who the narrator is, e.g. "Alex's assistant"; empty = a neutral narrator
     "voices": "",  # comma-separated voices to offer first, e.g. "es-MX-DaliaNeural,es-ES-AlvaroNeural"
+    "music_dir": str(BASE / "music"),  # background music library: one folder per mood
 }
+# Moods of the music library. The skill picks one from the topic; tracks are never shipped with the repo.
+MOODS = {
+    "chill": "lo-fi / chill hop: warm keys, soft drums, 70-90 BPM. Default: plans, how-tos, personal explainers",
+    "tech": "minimal electronic / study beats: clean synths, steady pulse. Tech, science, data, tutorials",
+    "emotional": "soft piano or ambient pads. Personal, heartfelt, farewells, health",
+    "upbeat": "lo-fi trap / light hip-hop beat with more drive. Motivation, goals, money, sport",
+    "mystery": "dark ambient / cinematic texture, slow. Curious facts, history, space, true stories",
+}
+AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac", ".opus"}
+DUCK_DB, GAP_DB = 16, 8  # music level under the voice / in long pauses and the ending, in dB below the voice
 
 FPS = 30
 PAD, TAIL = 0.35, 2.0  # copy of engine/src/Video.tsx
@@ -124,6 +137,111 @@ def stage(proj):
         shutil.copy2(f, dst / f.name)
 
 
+# ---------------------------------------------------------------- music
+def music_dir():
+    return Path(load_config()["music_dir"]).expanduser()
+
+
+def music_tracks(mood):
+    d = music_dir() / mood
+    return sorted(p for p in d.iterdir() if p.suffix.lower() in AUDIO_EXT) if d.is_dir() else []
+
+
+def music(args):
+    root = music_dir()
+    if args[:1] == ["add"] and len(args) >= 3:
+        mood, files = args[1], args[2:]
+        if mood not in MOODS:
+            sys.exit(f"unknown mood '{mood}'; moods: {', '.join(MOODS)}")
+        (root / mood).mkdir(parents=True, exist_ok=True)
+        for f in map(Path, files):
+            if f.suffix.lower() not in AUDIO_EXT:
+                sys.exit(f"not an audio file: {f}")
+            shutil.copy2(f, root / mood / f.name)
+            print(f"added {f.name} to {mood}")
+        return
+    print(f"music library: {root}")
+    for mood, desc in MOODS.items():
+        print(f"  {mood:9s} {len(music_tracks(mood)):2d} tracks   {desc}")
+
+
+def loudness(path):
+    """(seconds, median RMS in dBFS of the non-silent 50 ms windows) of any audio file, decoded by ffmpeg."""
+    import array
+    import tempfile
+    import wave
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "a.wav"
+        subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(path), "-vn", "-ac", "1",
+                        "-ar", "16000", "-c:a", "pcm_s16le", str(wav)], check=True)
+        with wave.open(str(wav)) as w:
+            a = array.array("h", w.readframes(w.getnframes()))
+    win = 800
+    levels = []
+    for k in range(0, len(a) - win, win):
+        ms = sum(v * v for v in a[k:k + win]) / win
+        db = 10 * math.log10(max(ms, 1e-9) / 32768 ** 2)
+        if db > -50:
+            levels.append(db)
+    levels.sort()
+    return len(a) / 16000, (levels[len(levels) // 2] if levels else -90.0)
+
+
+def track_loudness(path):
+    """loudness() with a cache in the library, so a 3-minute track is measured once."""
+    cache_file = music_dir() / ".loudness.json"
+    cache = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
+    st = path.stat()
+    key = f"{path.resolve()}|{st.st_size}|{int(st.st_mtime)}"
+    if key not in cache:
+        cache[key] = loudness(path)
+        if cache_file.parent.exists():
+            cache_file.write_text(json.dumps(cache, indent=1), encoding="utf-8")
+    return cache[key]
+
+
+def pick_music(proj, props):
+    """Resolve video.json's `music` into props["musicTrack"] (or None) and stage the file in public/music."""
+    want = props.get("music", {})
+    props["musicTrack"] = None
+    dst = proj / "public" / "music"
+    shutil.rmtree(dst, ignore_errors=True)
+    if want is False:
+        return
+    want = want if isinstance(want, dict) else {"mood": want} if isinstance(want, str) else {}
+    if want.get("file"):
+        track = Path(want["file"]).expanduser()
+        track = track if track.is_absolute() else proj / track
+        if not track.exists():
+            sys.exit(f"music file not found: {track}")
+    else:
+        mood = want.get("mood", "chill")
+        if mood not in MOODS:
+            sys.exit(f"unknown music mood '{mood}'; moods: {', '.join(MOODS)}")
+        tracks = music_tracks(mood)
+        if not tracks:
+            print(f"warning: no tracks for mood '{mood}' in {music_dir() / mood}; rendering WITHOUT music. "
+                  f"Add some with `make.py music add {mood} <file>`.")
+            return
+        # same project -> same track on every render; different projects spread over the library
+        track = tracks[sum(map(ord, proj.name)) % len(tracks)]
+    dst.mkdir(parents=True)
+    staged = dst / ("track" + track.suffix.lower())
+    shutil.copy2(track, staged)
+
+    seconds, music_db = track_loudness(track)
+    voice_db = sorted(loudness(f)[1] for f in sorted((proj / "public" / "audio").glob("s*.mp3")))
+    voice_db = voice_db[len(voice_db) // 2] if voice_db else -19.0
+    extra = float(want.get("volume_db", 0))
+    gain = lambda below: min(1.0, 10 ** ((voice_db - below + extra - music_db) / 20))  # noqa: E731
+    props["musicTrack"] = {"src": f"music/{staged.name}", "frames": int(seconds * FPS),
+                           "duck": round(gain(DUCK_DB), 4), "gap": round(gain(GAP_DB), 4)}
+    print(f"music: {track.name} ({seconds:.0f}s, {music_db:.1f} dBFS; voice {voice_db:.1f} dBFS) -> "
+          f"{DUCK_DB} dB under the voice, {GAP_DB} dB in pauses{f', {extra:+g} dB' if extra else ''}")
+    if gain(DUCK_DB) >= 1.0:
+        print("warning: the track is too quiet to reach the target level; it plays at full volume.")
+
+
 def ffmpeg():
     hits = glob.glob(str(ENGINE / "node_modules" / "@remotion" / "compositor-*" / "ffmpeg*"))
     hits = [h for h in hits if Path(h).stem == "ffmpeg"]
@@ -161,8 +279,12 @@ def new(slug):
 
 
 def tts(proj):
+    """Voice (changed scenes only), then the music choice; writes and returns props.json."""
     run([VENV_PY, SKILL / "scripts" / "tts.py", "scenes", proj])
-    return json.loads((proj / "props.json").read_text(encoding="utf-8"))
+    props = json.loads((proj / "props.json").read_text(encoding="utf-8"))
+    pick_music(proj, props)
+    (proj / "props.json").write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
+    return props
 
 
 def norm(s):
@@ -273,6 +395,8 @@ def main():
         new(a[1])
     elif cmd == "voices":
         voices(project_dir(a[1]), a[2], opt("--text"), opt("--rate", "+18%"))
+    elif cmd == "music":
+        music(a[1:])
     elif cmd == "preview":
         preview(project_dir(a[1]))
     elif cmd == "render":
