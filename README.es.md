@@ -63,7 +63,7 @@ video.json ──► tts.py (edge-tts) ──► audio por escena + tiempo de ca
 
 Requisitos:
 - [Node.js](https://nodejs.org/) 18+ y Python 3.10+ en el `PATH`.
-- Internet, para las voces.
+- Internet, para las voces y para descargar cada pista de música la primera vez.
 - Probado en Windows 11; Linux y macOS usan el mismo código.
 
 **Como plugin de Claude Code:**
@@ -73,13 +73,25 @@ Requisitos:
 /plugin install tiktok-video@tiktok-video-skill
 ```
 
+**Con la [CLI de skills](https://skills.sh)**, para otros agentes que leen skills `SKILL.md`:
+
+```
+npx skills add CrisLottz/tiktok-video-skill
+```
+
 **O a mano.** Clona el repo y enlaza `skills/tiktok-video` en la carpeta de skills de tu agente, por ejemplo `~/.claude/skills/tiktok-video` (en Windows, un junction: `New-Item -ItemType Junction`).
 
-**La primera ejecución se instala sola** (`make.py setup`, ~3 min):
-- un entorno virtual de Python con edge-tts;
-- el motor de Remotion y Chrome Headless Shell.
+**La primera ejecución se instala sola** (`make.py setup`, ~3 min). Todo va a `%LOCALAPPDATA%\tiktok-video` (Windows) o `~/.local/share/tiktok-video`, nunca al repo.
 
-Van a `%LOCALAPPDATA%\tiktok-video` (Windows) o `~/.local/share/tiktok-video`, nunca al repo.
+### Qué instala, qué envía y qué descarga
+
+- **Instala, una sola vez:**
+  - un entorno virtual de Python con `edge-tts` 7.4.2 y `mutagen` 1.48.1, desde PyPI;
+  - el motor de Remotion desde npm, con `npm ci`, o sea exactamente las versiones de [`engine/package-lock.json`](skills/tiktok-video/engine/package-lock.json);
+  - Chrome Headless Shell, que Remotion descarga la primera vez que renderiza.
+- **Envía:** el texto de la narración al servicio de lectura en voz alta de Microsoft (edge-tts), para generar la voz. `make.py` no envía nada más: no tiene telemetría ni necesita claves de API o cuentas.
+- **Descarga:** cada pista de música del [release `music-v1`](https://github.com/CrisLottz/tiktok-video-skill/releases/tag/music-v1) de este repo la primera vez que un video la usa (o todas de una vez con `make.py music fetch`), verificada con el SHA-256 de [`music/catalog.json`](skills/tiktok-video/music/catalog.json).
+- **Escribe:** tus videos en `projects_dir` (por defecto `~/Videos/tiktok-video/`), fuera del repo.
 
 ## Uso
 
