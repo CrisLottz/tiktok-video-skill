@@ -1,7 +1,7 @@
 {
   "name": "tiktok-video",
   "description": "Make vertical TikTok-style explainer videos (neural TTS narrator, word-by-word captions, cards cued to the narration) locally with Remotion + edge-tts, plus a copy for WhatsApp.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": { "name": "CrisLottz", "url": "https://github.com/CrisLottz" },
   "homepage": "https://github.com/CrisLottz/tiktok-video-skill",
   "repository": "https://github.com/CrisLottz/tiktok-video-skill",

@@ -25,6 +25,7 @@ import glob
 import json
 import math
 import os
+import hashlib
 import re
 import shutil
 import subprocess
@@ -107,12 +108,12 @@ def setup():
     BASE.mkdir(parents=True, exist_ok=True)
     if not VENV_PY.exists():
         run([sys.executable, "-m", "venv", BASE / "venv"])
-        run([VENV_PY, "-m", "pip", "install", "-q", EDGE_TTS, "mutagen"])
+        run([VENV_PY, "-m", "pip", "install", "-q", EDGE_TTS, "mutagen==1.48.1"])
 
     # The engine source lives in the skill (git); node_modules lives outside it.
     src = SKILL / "engine"
     (ENGINE / "src").mkdir(parents=True, exist_ok=True)
-    for f in ["package.json", "render.mjs"]:
+    for f in ["package.json", "package-lock.json", "render.mjs"]:
         shutil.copy2(src / f, ENGINE / f)
     wanted = {p.name for p in (src / "src").iterdir()}
     for p in (ENGINE / "src").iterdir():
@@ -121,14 +122,15 @@ def setup():
     for name in wanted:
         shutil.copy2(src / "src" / name, ENGINE / "src" / name)
 
+    # npm ci installs exactly the versions package-lock.json pins; reinstall only when either file changes.
     stamp = ENGINE / ".installed_package.json"
-    pkg = (ENGINE / "package.json").read_text(encoding="utf-8")
-    if not (ENGINE / "node_modules").exists() or not stamp.exists() or stamp.read_text(encoding="utf-8") != pkg:
+    deps = hashlib.sha256(b"".join((ENGINE / f).read_bytes() for f in ["package.json", "package-lock.json"])).hexdigest()
+    if not (ENGINE / "node_modules").exists() or not stamp.exists() or stamp.read_text(encoding="utf-8") != deps:
         npm = shutil.which("npm")
         if not npm:
             sys.exit("Node.js (npm) is not on PATH.")
-        run([npm, "install", "--no-audit", "--no-fund", "--loglevel=error"], cwd=ENGINE)
-        stamp.write_text(pkg, encoding="utf-8")
+        run([npm, "ci", "--no-audit", "--no-fund", "--loglevel=error"], cwd=ENGINE)
+        stamp.write_text(deps, encoding="utf-8")
     sound_effects()
 
 

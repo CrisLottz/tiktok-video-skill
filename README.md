@@ -63,7 +63,7 @@ video.json ──► tts.py (edge-tts) ──► audio per scene + timing of eve
 
 Requirements:
 - [Node.js](https://nodejs.org/) 18+ and Python 3.10+ on `PATH`.
-- Internet, for the voices.
+- Internet, for the voices and the first download of each music track.
 - Tested on Windows 11; Linux and macOS use the same code paths.
 
 **As a Claude Code plugin:**
@@ -73,13 +73,25 @@ Requirements:
 /plugin install tiktok-video@tiktok-video-skill
 ```
 
+**With the [skills CLI](https://skills.sh)**, for other agents that read `SKILL.md` skills:
+
+```
+npx skills add CrisLottz/tiktok-video-skill
+```
+
 **Or by hand.** Clone the repo and link `skills/tiktok-video` into your agent's skills folder, e.g. `~/.claude/skills/tiktok-video` (a junction on Windows: `New-Item -ItemType Junction`).
 
-**The first run sets itself up** (`make.py setup`, ~3 min):
-- a Python venv with edge-tts;
-- the Remotion engine and Chrome Headless Shell.
+**The first run sets itself up** (`make.py setup`, ~3 min). Everything goes to `%LOCALAPPDATA%\tiktok-video` (Windows) or `~/.local/share/tiktok-video`, never into the repo.
 
-They go to `%LOCALAPPDATA%\tiktok-video` (Windows) or `~/.local/share/tiktok-video`, never into the repo.
+### What it installs, sends and downloads
+
+- **Installs, once:**
+  - a Python venv with `edge-tts` 7.4.2 and `mutagen` 1.48.1, from PyPI;
+  - the Remotion engine from npm, with `npm ci`, so exactly the versions in [`engine/package-lock.json`](skills/tiktok-video/engine/package-lock.json);
+  - Chrome Headless Shell, which Remotion downloads the first time it renders.
+- **Sends:** the narration text, to Microsoft's online read-aloud service (edge-tts), to make the voice. `make.py` sends nothing else: it has no telemetry and needs no API keys or accounts.
+- **Downloads:** each music track from this repo's [`music-v1` release](https://github.com/CrisLottz/tiktok-video-skill/releases/tag/music-v1) the first time a video uses it (or all at once with `make.py music fetch`), checked against the SHA-256 in [`music/catalog.json`](skills/tiktok-video/music/catalog.json).
+- **Writes:** your videos to `projects_dir` (default `~/Videos/tiktok-video/`), outside the repo.
 
 ## Use
 
