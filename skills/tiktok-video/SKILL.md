@@ -22,7 +22,7 @@ Everything is defined in one `video.json`: no code per video.
 
 `make.py setup` creates the data folder:
 - Windows: `%LOCALAPPDATA%\tiktok-video\`; elsewhere `~/.local/share/tiktok-video/`.
-- Inside it: a `venv` with edge-tts and mutagen, and `engine`, a copy of `engine/` plus `npm install` (~2 min).
+- Inside it: a `venv` with edge-tts and mutagen, and `engine`, a copy of `engine/` plus its Node dependencies (~2 min).
 
 The first render also downloads Chrome Headless Shell (~131 MB). Every other command calls `setup` itself, which only re-copies the engine source.
 
