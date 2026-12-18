@@ -2,6 +2,8 @@
 
 [English](README.md) · **Español**
 
+[![Agensi](https://img.shields.io/badge/Agensi-publicada-2563EB)](https://www.agensi.io/skills/tiktok-style-explainer-video-maker) [![skills.sh](https://img.shields.io/badge/skills.sh-publicada-111111)](https://www.skills.sh/crislottz/tiktok-video-skill/tiktok-video) [![aitmpl](https://img.shields.io/badge/aitmpl-publicada-F97316)](https://www.aitmpl.com/component/skills/video/tiktok-video)
+
 Una skill para agentes de IA que convierte una explicación en un **video vertical estilo TikTok**: una narradora con voz neural, subtítulos palabra por palabra, y tarjetas, números, barras y líneas de tiempo que aparecen justo en la palabra que dice la voz. Todo se renderiza en tu computadora con [Remotion](https://www.remotion.dev/), y además sale una copia lo bastante liviana para mandarla por WhatsApp.
 
 Le pides a tu agente «explícale nuestro plan de mudanza en un TikTok» o «haz un video de un minuto sobre por qué P@ssw0rd! es una mala contraseña». Escribe el guion, te lo enseña, arma un `video.json`, revisa una foto de cada escena y renderiza.
