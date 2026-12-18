@@ -63,7 +63,7 @@ MEME = "the songs every reel uses, for ironic or parody videos only. Pick the tr
 CATALOG = SKILL / "music" / "catalog.json"
 COPYRIGHTED = ".copyrighted"  # marker file in a collection of the user's own copyrighted tracks
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac", ".opus"}
-DUCK_DB, GAP_DB = 16, 8  # music level under the voice / in long pauses and the ending, in dB below the voice
+DUCK_DB, GAP_DB = 17.5, 9.5  # music level under the voice / in long pauses and the ending, in dB below the voice
 
 FPS = 30
 PAD, TAIL = 0.35, 2.0  # copy of engine/src/Video.tsx
