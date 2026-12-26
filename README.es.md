@@ -1,8 +1,49 @@
-# tiktok-video-skill
+<p align="center">
+  <img src="docs/brand/tiktok-video-skill_logo_512.png" alt="El logo de tiktok-video-skill: un celular a franjas con voz a los lados y un ojo en la pantalla" width="140">
+</p>
 
-[English](README.md) · **Español**
+<h1 align="center">tiktok-video-skill</h1>
 
-[![Agensi](https://img.shields.io/badge/Agensi-publicada-2563EB)](https://www.agensi.io/skills/tiktok-style-explainer-video-maker) [![skills.sh](https://img.shields.io/badge/skills.sh-publicada-111111)](https://www.skills.sh/crislottz/tiktok-video-skill/tiktok-video) [![aitmpl](https://img.shields.io/badge/aitmpl-publicada-F97316)](https://www.aitmpl.com/component/skills/video/tiktok-video)
+<p align="center">
+  <b>Una skill para agentes que hace videos verticales explicativos.</b><br>
+  Tu agente escribe el guion; el video sale con narradora, subtítulos palabra por palabra<br>
+  y elementos que aparecen justo cuando la voz los nombra.
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FCrisLottz%2Ftiktok-video-skill%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=versi%C3%B3n&style=flat-square&color=8C1D33"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/CrisLottz/tiktok-video-skill?label=licencia&style=flat-square&color=8C1D33"></a>
+  <img alt="renderiza: en tu PC, gratis" src="https://img.shields.io/badge/renderiza-en%20tu%20PC%2C%20gratis-8C1D33?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="https://www.agensi.io/skills/tiktok-style-explainer-video-maker"><img alt="Agensi: publicada" src="https://img.shields.io/badge/Agensi-publicada-8C1D33?style=flat-square"></a>
+  <a href="https://www.skills.sh/crislottz/tiktok-video-skill/tiktok-video"><img alt="skills.sh: publicada" src="https://img.shields.io/badge/skills.sh-publicada-8C1D33?style=flat-square"></a>
+  <a href="https://www.aitmpl.com/component/skills/video/tiktok-video"><img alt="aitmpl: publicada" src="https://img.shields.io/badge/aitmpl-publicada-8C1D33?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.remotion.dev"><img alt="Remotion" src="https://img.shields.io/badge/Remotion-2A2E35?style=for-the-badge"></a>
+  <a href="https://react.dev"><img alt="React" src="https://img.shields.io/badge/React-2A2E35?style=for-the-badge&logo=react&logoColor=ECE7DC"></a>
+  <a href="https://www.typescriptlang.org"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-2A2E35?style=for-the-badge&logo=typescript&logoColor=ECE7DC"></a>
+  <img alt="WebGL" src="https://img.shields.io/badge/WebGL-2A2E35?style=for-the-badge&logo=webgl&logoColor=ECE7DC">
+  <br>
+  <a href="https://github.com/rany2/edge-tts"><img alt="edge-tts" src="https://img.shields.io/badge/edge--tts-2A2E35?style=for-the-badge"></a>
+  <a href="https://www.python.org"><img alt="Python" src="https://img.shields.io/badge/Python-2A2E35?style=for-the-badge&logo=python&logoColor=ECE7DC"></a>
+  <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-2A2E35?style=for-the-badge&logo=nodedotjs&logoColor=ECE7DC"></a>
+</p>
+
+<p align="center">
+  <a href="#instalación">Instalación</a> ·
+  <a href="#uso">Uso</a> ·
+  <a href="#cómo-funciona">Cómo funciona</a> ·
+  <a href="#bueno-saber">Bueno saber</a> ·
+  <a href="CHANGELOG.md">Changelog (en inglés)</a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <b>Español</b>
+</p>
 
 Una skill para agentes de IA que convierte una explicación en un **video vertical estilo TikTok**: una narradora con voz neural, subtítulos palabra por palabra, y tarjetas, números, barras y líneas de tiempo que aparecen justo en la palabra que dice la voz. Todo se renderiza en tu computadora con [Remotion](https://www.remotion.dev/), y además sale una copia lo bastante liviana para mandarla por WhatsApp.
 
