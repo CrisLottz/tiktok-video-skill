@@ -236,9 +236,9 @@ Con una pista CC BY, `render` escribe el crédito en `out/<slug>_credits.txt`: p
       Tu agente de IA graba un video demo narrado de tu app web.
     </td>
     <td width="33%" valign="top">
-      <a href="https://github.com/CrisLottz/wayfinder"><img src="https://raw.githubusercontent.com/CrisLottz/wayfinder/main/docs/brand/wayfinder_social_preview.jpg" alt="Wayfinder"></a><br>
-      <a href="https://github.com/CrisLottz/wayfinder"><b>Wayfinder</b></a><br>
-      Un agente de voz local para Windows: pregúntale dónde está algo y te lo muestra.
+      <a href="https://github.com/CrisLottz/homo-discens/blob/main/README.es.md"><img src="https://raw.githubusercontent.com/CrisLottz/homo-discens/main/docs/brand/homo-discens_social_preview.jpg" alt="Homo Discens"></a><br>
+      <a href="https://github.com/CrisLottz/homo-discens/blob/main/README.es.md"><b>Homo Discens</b></a><br>
+      Responde unas veinte preguntas y mira todo lo que sabes crecer de un cuerpo humano.
     </td>
     <td width="33%" valign="top">
       <a href="https://github.com/CrisLottz/vaultscapes"><img src="https://raw.githubusercontent.com/CrisLottz/vaultscapes/main/docs/brand/vaultscapes_social_preview.jpg" alt="Vaultscapes"></a><br>
