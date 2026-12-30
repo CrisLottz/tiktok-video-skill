@@ -20,6 +20,7 @@
   <a href="https://www.agensi.io/skills/tiktok-style-explainer-video-maker"><img alt="Agensi: publicada" src="https://img.shields.io/badge/Agensi-publicada-8C1D33?style=flat-square"></a>
   <a href="https://www.skills.sh/crislottz/tiktok-video-skill/tiktok-video"><img alt="skills.sh: publicada" src="https://img.shields.io/badge/skills.sh-publicada-8C1D33?style=flat-square"></a>
   <a href="https://www.aitmpl.com/component/skills/video/tiktok-video"><img alt="aitmpl: publicada" src="https://img.shields.io/badge/aitmpl-publicada-8C1D33?style=flat-square"></a>
+  <a href="https://www.skillsdirectory.com/skills/crislottz-tiktok-video"><img alt="Skills Directory: publicada" src="https://img.shields.io/badge/Skills%20Directory-publicada-8C1D33?style=flat-square"></a>
 </p>
 
 <p align="center">
