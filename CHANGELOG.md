@@ -8,6 +8,7 @@ Versions are `MAJOR.MINOR.PATCH`, newest first. The number is the one in `.claud
 - Badges for the directories where the skill is listed (#22), and an engine setup described without a literal install command (#23).
 - The README opens with the project's logo, badges and links, and the repo has its own logo and social preview card.
 - The logo and the social preview card have a style of their own: the laser grid of an 80s videotape (#27).
+- Badge for Skills Directory, where the skill is now graded A (#28).
 
 ## 0.2.0 — 2026-12-16
 
